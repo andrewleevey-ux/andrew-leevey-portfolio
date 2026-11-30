@@ -3,20 +3,16 @@
 import { useState } from "react";
 import { ArrowRight, Users, Link as LinkIcon, Download } from "lucide-react";
 import Image from "next/image";
-import { Archivo_Black, Just_Me_Again_Down_Here } from "next/font/google";
+import { Archivo_Black } from "next/font/google";
 import CollaboratorCursor from "../components/CollaboratorCursor";
 import GuestCursor from "../components/GuestCursor";
 import DynamicYear from "../components/DynamicYear";
 import CaseStudyModal from "../components/CaseStudyModal";
 import ScrollSection from "../components/ScrollSection";
 import AboutMeSection from "../components/AboutMeSection";
+import HeroSection from "../components/HeroSection";
 
 const archivoBlack = Archivo_Black({
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const justMeAgainDownHere = Just_Me_Again_Down_Here({
   subsets: ["latin"],
   weight: "400",
 });
@@ -28,35 +24,7 @@ export default function Home() {
       <GuestCursor />
       <main className="max-w-5xl mx-auto px-6 pb-24">
         {/* Hero Section */}
-        <ScrollSection id="home" className="scroll-mt-28 relative w-full min-h-[100svh] flex flex-col justify-center items-center text-center py-24">
-          {!activeCaseStudy && <CollaboratorCursor
-            name="Andrew"
-            role="Lead"
-            color="#ef4444"
-            pathCoordinates={{
-              x: [0, -100, -100, -250, -250, -50, -50, 150],
-              y: [0, 200, 200, 500, 500, 750, 750, 600],
-            }}
-            initialPosition={{ top: "-20px", left: "80%" }}
-          />}
-          <div className="w-max flex flex-col items-center justify-center mb-12">
-            <span className={`${justMeAgainDownHere.className} text-4xl md:text-5xl text-slate-700 mb-2`}>
-              Portfolio of
-            </span>
-            <div className="relative inline-block w-max border border-sky-400 px-6 py-3">
-              <div className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-sky-400" />
-              <div className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-sky-400" />
-              <div className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-sky-400" />
-              <div className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-sky-400" />
-              <h1 className={`${archivoBlack.className} text-[10rem] whitespace-nowrap uppercase tracking-tight text-slate-900 leading-none`}>
-                ANDY LEEVEY
-              </h1>
-            </div>
-            <p className="font-sans text-2xl md:text-3xl font-medium text-slate-800 mt-6" style={{ letterSpacing: '-0.03em', lineHeight: 1.15 }}>
-              Lead Product Designer & CRO specialist
-            </p>
-          </div>
-        </ScrollSection>
+        <HeroSection hideCursor={Boolean(activeCaseStudy)} />
 
         {/* Scroll-Reveal About Me Section */}
         <AboutMeSection />
