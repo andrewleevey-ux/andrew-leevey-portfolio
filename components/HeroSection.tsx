@@ -23,17 +23,25 @@ const SNAPPY_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const CURSOR_COLOR = "#ef4444";
 const RESTING_ROTATIONS = [-6, 0, 6];
 const RESTING_Z_INDICES = ["10", "0", "10"];
+const BROWSE_TIMES = [0, 0.2, 0.25, 0.45, 0.5, 0.7, 0.75, 1];
 
 const HANDLE_STYLE: React.CSSProperties = {
   width: "clamp(8px, 0.7vw, 13px)",
   height: "clamp(8px, 0.7vw, 13px)",
 };
 
+const clampNum = (val: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, val));
+
 export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
   const [scope, animate] = useAnimate();
 
+  const centerpieceRef = useRef<HTMLDivElement>(null);
+  const eyebrowRef = useRef<HTMLParagraphElement>(null);
   const selectionBoxRef = useRef<HTMLDivElement>(null);
   const topRightHandleRef = useRef<HTMLDivElement>(null);
+  const stickyRowRef = useRef<HTMLDivElement>(null);
+  const scrollCueRef = useRef<HTMLAnchorElement>(null);
 
   const stackCardRef = useRef<HTMLDivElement>(null);
   const stackCenterRef = useRef<HTMLSpanElement>(null);
@@ -51,6 +59,8 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
   const note2SurfaceRef = useRef<HTMLDivElement>(null);
 
   const cursorRef = useRef<HTMLDivElement>(null);
+  const cursorIconRef = useRef<HTMLDivElement>(null);
+  const cursorPillRef = useRef<HTMLDivElement>(null);
 
   const stickerStartRef = useRef<HTMLDivElement>(null);
   const stickerHurrayRef = useRef<HTMLDivElement>(null);
@@ -76,11 +86,17 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
 
   useLayoutEffect(() => {
     const container = scope.current as HTMLDivElement | null;
+    const centerpiece = centerpieceRef.current;
+    const eyebrow = eyebrowRef.current;
     const selectionBox = selectionBoxRef.current;
     const topRightHandle = topRightHandleRef.current;
+    const stickyRow = stickyRowRef.current;
+    const scrollCue = scrollCueRef.current;
     const stackCard = stackCardRef.current;
     const stackCenter = stackCenterRef.current;
     const cursor = cursorRef.current;
+    const cursorIcon = cursorIconRef.current;
+    const cursorPill = cursorPillRef.current;
 
     const slots = [slot0Ref.current, slot1Ref.current, slot2Ref.current];
     const noteMotions = [
@@ -103,11 +119,17 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
 
     if (
       !container ||
+      !centerpiece ||
+      !eyebrow ||
       !selectionBox ||
       !topRightHandle ||
+      !stickyRow ||
+      !scrollCue ||
       !stackCard ||
       !stackCenter ||
       !cursor ||
+      !cursorIcon ||
+      !cursorPill ||
       slots.some((el) => !el) ||
       noteMotions.some((el) => !el) ||
       noteSurfaces.some((el) => !el) ||
@@ -132,11 +154,15 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
       activeControls = [];
     };
 
-    const setImmediateRestingState = () => {
-      clearPending();
+    const track = (control: AnimationPlaybackControls) => {
+      activeControls.push(control);
+      return control;
+    };
+
+    const setElementsToRestingState = () => {
       noteMotions.forEach((el, i) => {
         if (!el) return;
-        el.classList.remove("motion-safe:md:opacity-0");
+        el.classList.remove("motion-safe:opacity-0");
         el.style.opacity = "1";
         el.style.transform = `translate3d(0px, 0px, 0px) scale(1) rotate(${RESTING_ROTATIONS[i]}deg)`;
       });
@@ -153,27 +179,203 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         el.style.transform = "translate3d(0px, 0px, 0px) scale(1)";
       });
       selectionBox.style.transform = "rotate(0deg)";
-      cursor.style.opacity = "0";
       arrowStem.style.strokeDasharray = "none";
       arrowStem.style.strokeDashoffset = "0";
       arrowHead.style.strokeDasharray = "none";
       arrowHead.style.strokeDashoffset = "0";
     };
 
-    const startChoreography = () => {
+    const measureHeroGeometry = () => {
+      const containerRect = container.getBoundingClientRect();
+      const scaleX =
+        container.offsetWidth > 0
+          ? containerRect.width / container.offsetWidth
+          : 1;
+      const scaleY =
+        container.offsetHeight > 0
+          ? containerRect.height / container.offsetHeight
+          : 1;
+
+      const containerWidth = containerRect.width / scaleX;
+      const containerHeight = containerRect.height / scaleY;
+
+      const measureLocalBox = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        const left = (r.left - containerRect.left) / scaleX;
+        const top = (r.top - containerRect.top) / scaleY;
+        const width = r.width / scaleX;
+        const height = r.height / scaleY;
+        return {
+          left,
+          top,
+          right: left + width,
+          bottom: top + height,
+          width,
+          height,
+          x: left + width / 2,
+          y: top + height / 2,
+        };
+      };
+
+      const cpBox = measureLocalBox(centerpiece);
+      const eyebrowBox = measureLocalBox(eyebrow);
+      const selectionBoxMetrics = measureLocalBox(selectionBox);
+      const handlePos = measureLocalBox(topRightHandle);
+      const stickyRowBox = measureLocalBox(stickyRow);
+      const scrollCueBox = measureLocalBox(scrollCue);
+      const stackPos = measureLocalBox(stackCenter);
+      const stackCardBox = measureLocalBox(stackCard);
+      const slotCenters = slots.map((slot) => measureLocalBox(slot!));
+
+      const isMobile = window.innerWidth < 768;
+
+      // Compute safe open-whitespace browsing waypoints tailored to desktop vs mobile
+      let browseWaypoints: Array<{ x: number; y: number }>;
+
+      if (isMobile) {
+        // Scaled-down (~80%) cursor + pill is ~108px wide x ~46px tall
+        const minX = 18;
+        const maxX = Math.max(40, containerWidth - 126);
+        const midX = minX + (maxX - minX) * 0.62;
+
+        // Open upper canvas between fixed top nav (~92px) and eyebrow
+        const upperMin = 98;
+        const upperMax = Math.max(upperMin + 4, eyebrowBox.top - 54);
+        const upperY = (upperMin + upperMax) / 2;
+
+        // Open lower canvas between sticky notes + badges and bottom scroll cue
+        const lowerMin = stickyRowBox.bottom + 34;
+        const lowerMax = Math.max(lowerMin + 4, scrollCueBox.top - 58);
+        const lowerY = (lowerMin + lowerMax) / 2;
+
+        browseWaypoints = [
+          { x: maxX - 6, y: upperY },
+          { x: minX + 10, y: clampNum(upperY + 8, upperMin, upperMax) },
+          { x: minX + 14, y: lowerY },
+          { x: maxX - 8, y: clampNum(lowerY - 6, lowerMin, lowerMax) },
+          { x: midX, y: clampNum(upperY - 6, upperMin, upperMax) },
+        ];
+      } else {
+        // Desktop open canvas waypoints mirroring CollaboratorCursor's casual whiteboard browsing
+        const safeRight = Math.max(200, containerWidth - 156);
+        const safeLeft = 52;
+        const upperY = clampNum(cpBox.top - 34, 108, Math.max(108, cpBox.top));
+        const lowerY = clampNum(
+          cpBox.bottom + 54,
+          cpBox.bottom + 24,
+          Math.max(cpBox.bottom + 24, scrollCueBox.top - 56)
+        );
+
+        browseWaypoints = [
+          {
+            x: clampNum(cpBox.right + 84, safeLeft, safeRight),
+            y: upperY,
+          },
+          {
+            x: clampNum(cpBox.left - 96, safeLeft, safeRight),
+            y: clampNum(cpBox.top + 18, 108, lowerY),
+          },
+          {
+            x: clampNum(cpBox.left - 62, safeLeft, safeRight),
+            y: lowerY,
+          },
+          {
+            x: clampNum(cpBox.right + 44, safeLeft, safeRight),
+            y: clampNum(lowerY - 12, cpBox.bottom + 18, lowerY + 12),
+          },
+          {
+            x: clampNum(cpBox.right + 120, safeLeft, safeRight),
+            y: clampNum(cpBox.top + cpBox.height * 0.25, 118, lowerY),
+          },
+        ];
+      }
+
+      return {
+        isMobile,
+        containerWidth,
+        containerHeight,
+        selectionBoxMetrics,
+        handlePos,
+        stackPos,
+        stackCardBox,
+        slotCenters,
+        browseWaypoints,
+      };
+    };
+
+    const startAmbientBrowsingLoop = async (
+      waypoints: Array<{ x: number; y: number }>,
+      isMobile: boolean,
+      isCancelled: () => boolean,
+      smoothHandoff: boolean
+    ) => {
+      const [p0, p1, p2, p3, p4] = waypoints;
+
+      if (smoothHandoff) {
+        // Smoothly glide from ending intro coordinates into first browsing waypoint (zero teleport/blink)
+        await Promise.all([
+          track(
+            animate(
+              cursor,
+              { x: p0.x, y: p0.y, opacity: 1 },
+              { duration: isMobile ? 0.65 : 0.85, ease: "easeInOut" }
+            )
+          ),
+          track(
+            animate(
+              cursorPill,
+              { x: 0 },
+              { duration: isMobile ? 0.45 : 0.3, ease: "easeInOut" }
+            )
+          ),
+        ]);
+        if (isCancelled()) return;
+      } else {
+        track(
+          animate(cursor, { x: p0.x, y: p0.y, opacity: 1 }, { duration: 0 })
+        );
+        track(animate(cursorPill, { x: 0 }, { duration: 0 }));
+      }
+      cursor.style.opacity = "1";
+
+      const loopDuration = isMobile ? 18 : 20;
+
+      track(
+        animate(
+          cursor,
+          {
+            x: [p0.x, p1.x, p1.x, p2.x, p2.x, p3.x, p3.x, p4.x],
+            y: [p0.y, p1.y, p1.y, p2.y, p2.y, p3.y, p3.y, p4.y],
+          },
+          {
+            duration: loopDuration,
+            repeat: Infinity,
+            repeatType: "mirror",
+            ease: "easeInOut",
+            times: BROWSE_TIMES,
+          }
+        )
+      );
+
+      track(
+        animate(
+          cursorIcon,
+          { rotate: [0, -5, 0, 5, 0, -2, 0, 0] },
+          {
+            duration: loopDuration,
+            repeat: Infinity,
+            repeatType: "mirror",
+            ease: "easeInOut",
+            times: BROWSE_TIMES,
+          }
+        )
+      );
+    };
+
+    const startChoreography = (resumeBrowseOnly = false) => {
       runId += 1;
       const currentRun = runId;
       clearPending();
-
-      const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
-      const isDesktop = window.innerWidth >= 768;
-
-      if (prefersReducedMotion || !isDesktop || hasPlayedRef.current) {
-        setImmediateRestingState();
-        return;
-      }
 
       const isCancelled = () => currentRun !== runId;
 
@@ -183,18 +385,78 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           timeouts.push(id);
         });
 
-      const track = (control: AnimationPlaybackControls) => {
-        activeControls.push(control);
-        return control;
-      };
+      const prefersReducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
 
-      // Prepare SVG paths before first paint so arrow starts undrawn on desktop
+      // Reduced motion: skip all animation and park Andrew (Lead) calmly in open whitespace
+      if (prefersReducedMotion) {
+        setElementsToRestingState();
+        void (async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve())
+          );
+          if (isCancelled()) return;
+          const { browseWaypoints } = measureHeroGeometry();
+          const park = browseWaypoints[0];
+          track(
+            animate(
+              cursor,
+              { x: park.x, y: park.y, opacity: 1 },
+              { duration: 0 }
+            )
+          );
+          cursor.style.opacity = "1";
+          track(animate(cursorIcon, { rotate: 0 }, { duration: 0 }));
+          track(animate(cursorPill, { x: 0 }, { duration: 0 }));
+        })();
+        return;
+      }
+
+      // Post-intro resize: keep elements settled and resume ambient browsing cleanly
+      if (resumeBrowseOnly || hasPlayedRef.current) {
+        setElementsToRestingState();
+        void (async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve())
+          );
+          if (isCancelled()) return;
+          const { browseWaypoints, isMobile } = measureHeroGeometry();
+          await startAmbientBrowsingLoop(
+            browseWaypoints,
+            isMobile,
+            isCancelled,
+            false
+          );
+        })();
+        return;
+      }
+
+      // Prepare SVG arrow paths before first paint so arrow draws in smoothly
       const stemLength = arrowStem.getTotalLength();
       const headLength = arrowHead.getTotalLength();
       arrowStem.style.strokeDasharray = `${stemLength}`;
       arrowStem.style.strokeDashoffset = `${stemLength}`;
       arrowHead.style.strokeDasharray = `${headLength}`;
       arrowHead.style.strokeDashoffset = `${headLength}`;
+
+      const drawArrow = async (stemDuration: number, headDuration: number) => {
+        await track(
+          animate(
+            arrowStem,
+            { strokeDashoffset: [stemLength, 0] },
+            { duration: stemDuration, ease: "easeOut" }
+          )
+        );
+        if (isCancelled()) return;
+        await track(
+          animate(
+            arrowHead,
+            { strokeDashoffset: [headLength, 0] },
+            { duration: headDuration, ease: "easeOut" }
+          )
+        );
+      };
 
       const run = async () => {
         // Wait for web fonts & layout stabilization before measuring fluid coordinates
@@ -206,49 +468,169 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         );
         if (isCancelled()) return;
 
-        // Re-check viewport in case it shrank below md while awaiting fonts
-        if (window.innerWidth < 768) {
-          setImmediateRestingState();
-          return;
-        }
-
-        // Ensure neutral selectionBox rotation before measuring handle coordinates
+        // Neutral selectionBox rotation before measuring top-right handle
         selectionBox.style.transform = "rotate(0deg)";
 
-        const containerRect = container.getBoundingClientRect();
-        const scaleX =
-          container.offsetWidth > 0
-            ? containerRect.width / container.offsetWidth
-            : 1;
-        const scaleY =
-          container.offsetHeight > 0
-            ? containerRect.height / container.offsetHeight
-            : 1;
+        const {
+          isMobile,
+          containerWidth,
+          selectionBoxMetrics,
+          handlePos,
+          stackPos,
+          stackCardBox,
+          slotCenters,
+          browseWaypoints,
+        } = measureHeroGeometry();
 
-        const measureLocalCenter = (el: HTMLElement) => {
-          const r = el.getBoundingClientRect();
+        // Exact 2D rotation arc helper for the top-right corner handle
+        const getHandleArcDelta = (deg: number) => {
+          const theta = (deg * Math.PI) / 180;
+          const rx = selectionBoxMetrics.width / 2;
+          const ry = selectionBoxMetrics.height / 2;
           return {
-            x: (r.left + r.width / 2 - containerRect.left) / scaleX,
-            y: (r.top + r.height / 2 - containerRect.top) / scaleY,
-            width: r.width / scaleX,
-            height: r.height / scaleY,
+            dx: rx * Math.cos(theta) + ry * Math.sin(theta) - rx,
+            dy: rx * Math.sin(theta) - ry * Math.cos(theta) + ry,
           };
         };
 
-        const selectionBoxMetrics = measureLocalCenter(selectionBox);
-        const handlePos = measureLocalCenter(topRightHandle);
-        const stackPos = measureLocalCenter(stackCenter);
-        const stackCardBox = measureLocalCenter(stackCard);
-        const slotCenters = slots.map((slot) => measureLocalCenter(slot!));
+        if (isMobile) {
+          // MOBILE INTRO (< 768px): Quick -1.5deg -> 0deg handle nudge + sequential note pop-in (< 0.8s)
+          noteMotions.forEach((el, i) => {
+            if (!el) return;
+            el.classList.remove("motion-safe:opacity-0");
+            track(
+              animate(
+                el,
+                {
+                  x: 0,
+                  y: 0,
+                  scale: 1.08,
+                  rotate: RESTING_ROTATIONS[i],
+                  opacity: 0,
+                },
+                { duration: 0 }
+              )
+            );
+          });
 
-        // Exact 2D rotation arc for the top-right handle when selectionBox tilts -2deg
-        const theta = (-2 * Math.PI) / 180;
-        const rx = selectionBoxMetrics.width / 2;
-        const ry = selectionBoxMetrics.height / 2;
-        const nudgeDx = rx * Math.cos(theta) + ry * Math.sin(theta) - rx;
-        const nudgeDy = rx * Math.sin(theta) - ry * Math.cos(theta) + ry;
+          const startCursorX = clampNum(
+            handlePos.x + 26,
+            24,
+            Math.max(40, containerWidth - 118)
+          );
+          const startCursorY = Math.max(96, handlePos.y - 38);
 
-        // Yellow sticky square occupies ~79% of the Sticky stack card width
+          track(
+            animate(
+              cursor,
+              { x: startCursorX, y: startCursorY, opacity: 0 },
+              { duration: 0 }
+            )
+          );
+          track(animate(cursorIcon, { rotate: 0 }, { duration: 0 }));
+          // Keep the Andrew (Lead) pill inside the right viewport edge while nudging the top-right handle
+          track(animate(cursorPill, { x: -96 }, { duration: 0 }));
+
+          const mobileNudge = getHandleArcDelta(-1.5);
+
+          // Run handle nudge and sequential sticky note pop-in simultaneously
+          const handleNudgeSequence = (async () => {
+            await wait(50);
+            if (isCancelled()) return;
+
+            // Glide onto top-right #36C5F0 handle
+            await track(
+              animate(
+                cursor,
+                { x: handlePos.x, y: handlePos.y, opacity: 1 },
+                { duration: 0.24, ease: SNAPPY_EASE }
+              )
+            );
+            if (isCancelled()) return;
+
+            // Quick subtle -1.5deg box nudge
+            await Promise.all([
+              track(
+                animate(
+                  selectionBox,
+                  { rotate: -1.5 },
+                  { duration: 0.16, ease: SNAPPY_EASE }
+                )
+              ),
+              track(
+                animate(
+                  cursor,
+                  {
+                    x: handlePos.x + mobileNudge.dx,
+                    y: handlePos.y + mobileNudge.dy,
+                  },
+                  { duration: 0.16, ease: SNAPPY_EASE }
+                )
+              ),
+            ]);
+            if (isCancelled()) return;
+
+            await wait(100);
+            if (isCancelled()) return;
+
+            // Snap cleanly back to 0deg
+            await Promise.all([
+              track(
+                animate(
+                  selectionBox,
+                  { rotate: 0 },
+                  { duration: 0.14, ease: SNAPPY_EASE }
+                )
+              ),
+              track(
+                animate(
+                  cursor,
+                  { x: handlePos.x, y: handlePos.y },
+                  { duration: 0.14, ease: SNAPPY_EASE }
+                )
+              ),
+            ]);
+          })();
+
+          // Pop 3 sticky notes sequentially: 110ms stagger, scale 1.08 -> 1.0, opacity 0 -> 1, ~260ms ease
+          const stickyPopSequence = Promise.all(
+            noteMotions.map((el, i) =>
+              track(
+                animate(
+                  el!,
+                  { scale: 1, opacity: 1, rotate: RESTING_ROTATIONS[i] },
+                  {
+                    duration: 0.26,
+                    delay: 0.08 + i * 0.11,
+                    ease: SNAPPY_EASE,
+                  }
+                )
+              )
+            )
+          ).then(() => {
+            if (!isCancelled()) {
+              return drawArrow(0.24, 0.14);
+            }
+          });
+
+          await handleNudgeSequence;
+          if (isCancelled()) return;
+
+          // Mark intro complete and seamlessly hand off cursor into mobile open-whitespace browsing
+          hasPlayedRef.current = true;
+          void stickyPopSequence;
+
+          await startAmbientBrowsingLoop(
+            browseWaypoints,
+            true,
+            isCancelled,
+            true
+          );
+          return;
+        }
+
+        // DESKTOP INTRO (>= 768px): Existing drag-from-stack choreography + seamless browsing handoff
+        const desktopNudge = getHandleArcDelta(-2);
         const stackYellowWidth = stackCardBox.width * 0.79;
 
         const noteStarts = slotCenters.map((slotCenter) => ({
@@ -261,7 +643,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         // 0.00s: Initial State — hide notes at stack coordinates, hide stickers, stage cursor
         noteMotions.forEach((el, i) => {
           if (!el) return;
-          el.classList.remove("motion-safe:md:opacity-0");
+          el.classList.remove("motion-safe:opacity-0");
           track(
             animate(
               el,
@@ -300,27 +682,23 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             { duration: 0 }
           )
         );
+        track(animate(cursorIcon, { rotate: 0 }, { duration: 0 }));
+        track(animate(cursorPill, { x: 0 }, { duration: 0 }));
 
         // Pause 0.00s -> 0.25s so initial crisp state registers
         await wait(250);
         if (isCancelled()) return;
 
         // 0.25s -> 1.05s: The Perfectionist Nudge
-        // Glide cursor onto top-right #36C5F0 corner handle (0.30s -> 0.55s)
         await track(
           animate(
             cursor,
-            {
-              x: handlePos.x,
-              y: handlePos.y,
-              opacity: 1,
-            },
+            { x: handlePos.x, y: handlePos.y, opacity: 1 },
             { duration: 0.3, ease: SNAPPY_EASE }
           )
         );
         if (isCancelled()) return;
 
-        // Rotate Figma selection box -2deg with cursor tracking exact corner arc (0.20s -> 0.75s)
         await Promise.all([
           track(
             animate(
@@ -332,18 +710,19 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           track(
             animate(
               cursor,
-              { x: handlePos.x + nudgeDx, y: handlePos.y + nudgeDy },
+              {
+                x: handlePos.x + desktopNudge.dx,
+                y: handlePos.y + desktopNudge.dy,
+              },
               { duration: 0.2, ease: SNAPPY_EASE }
             )
           ),
         ]);
         if (isCancelled()) return;
 
-        // Brief cheeky pause (~150ms -> 0.90s)
         await wait(150);
         if (isCancelled()) return;
 
-        // Snap cleanly back to 0deg (0.15s -> 1.05s)
         await Promise.all([
           track(
             animate(
@@ -362,7 +741,6 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         ]);
         if (isCancelled()) return;
 
-        // Helper for each sticky note drag (~0.55s per note)
         const dragNoteFromStack = async (index: number) => {
           const slotEl = slots[index]!;
           const motionEl = noteMotions[index]!;
@@ -370,7 +748,6 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           const targetCenter = slotCenters[index];
           const targetRotate = RESTING_ROTATIONS[index];
 
-          // 0.20s: Cursor glides directly to center of Sticky stack
           await track(
             animate(
               cursor,
@@ -380,12 +757,10 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           );
           if (isCancelled()) return;
 
-          // Elevate dragged note above stack and peers while moving
           slotEl.style.zIndex = "30";
           surfaceEl.style.boxShadow = STICKY_DRAG_SHADOW;
           track(animate(motionEl, { opacity: 1 }, { duration: 0.04 }));
 
-          // 0.30s: Drag sticky note smoothly in lockstep with cursor to its resting slot
           await Promise.all([
             track(
               animate(
@@ -413,38 +788,21 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           ]);
           if (isCancelled()) return;
 
-          // 0.05s: Drop onto canvas and settle paper-lift shadow & resting z-index
           surfaceEl.style.boxShadow = STICKY_REST_SHADOW;
           slotEl.style.zIndex = RESTING_Z_INDICES[index];
           await wait(50);
         };
 
-        // 1.05s -> 1.60s: Drag Note 1 (Lead Product Designer, -6deg)
+        // 1.05s -> 2.70s: Drag Notes 1, 2, 3 from Sticky stack
         await dragNoteFromStack(0);
         if (isCancelled()) return;
-
-        // 1.60s -> 2.15s: Drag Note 2 (&, 0deg)
         await dragNoteFromStack(1);
         if (isCancelled()) return;
-
-        // 2.15s -> 2.70s: Drag Note 3 (CRO Specialist, +6deg)
         await dragNoteFromStack(2);
         if (isCancelled()) return;
 
-        // 2.70s -> 3.15s: Finish & Settle
-        const lastSlot = slotCenters[2];
-
-        const cursorDrift = track(
-          animate(
-            cursor,
-            {
-              x: lastSlot.x + Math.max(64, stackCardBox.width * 0.55),
-              y: lastSlot.y + Math.max(28, stackCardBox.height * 0.2),
-              opacity: 0,
-            },
-            { duration: 0.42, ease: "easeOut" }
-          )
-        );
+        // 2.70s -> 3.15s: Pop stickers, draw arrow, and hand off cursor directly into ambient browsing (no fade-out!)
+        hasPlayedRef.current = true;
 
         const startFlagPop = track(
           animate(
@@ -492,35 +850,21 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           );
         })();
 
-        const drawArrow = (async () => {
-          await track(
-            animate(
-              arrowStem,
-              { strokeDashoffset: [stemLength, 0] },
-              { duration: 0.28, ease: "easeOut" }
-            )
-          );
-          if (isCancelled()) return;
-          await track(
-            animate(
-              arrowHead,
-              { strokeDashoffset: [headLength, 0] },
-              { duration: 0.16, ease: "easeOut" }
-            )
-          );
-        })();
+        const arrowDraw = drawArrow(0.28, 0.16);
+        const browseHandoff = startAmbientBrowsingLoop(
+          browseWaypoints,
+          false,
+          isCancelled,
+          true
+        );
 
         await Promise.all([
-          cursorDrift,
           startFlagPop,
           hurrayPop,
           pointPopAndNudge,
-          drawArrow,
+          arrowDraw,
+          browseHandoff,
         ]);
-
-        if (!isCancelled()) {
-          hasPlayedRef.current = true;
-        }
       };
 
       void run();
@@ -542,16 +886,11 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
 
       resizeDebounceId = window.setTimeout(() => {
         resizeDebounceId = null;
-        if (hasPlayedRef.current || window.innerWidth < 768) {
-          setImmediateRestingState();
-        } else {
-          // Re-measure and replay cleanly from new fluid coordinates if resized mid-animation
-          startChoreography();
-        }
+        startChoreography(hasPlayedRef.current);
       }, 150);
     };
 
-    startChoreography();
+    startChoreography(false);
     window.addEventListener("resize", handleResize, { passive: true });
 
     return () => {
@@ -571,10 +910,13 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
     >
       <div ref={scope} className="relative flex-1 w-full flex flex-col">
         {/* Optically Centered Main Hero Stage */}
-        <div className="flex-1 w-full flex items-center justify-center px-6 pt-20 pb-8">
+        <div className="flex-1 w-full flex items-center justify-center px-3 md:px-6 pt-20 pb-8">
           <div className="relative w-full max-w-[1550px] mx-auto flex items-center justify-center">
             {/* Inner Scaled Centerpiece Wrapper (stickers & sticky stack anchored relative to this) */}
-            <div className="relative inline-flex flex-col items-center text-center max-w-full">
+            <div
+              ref={centerpieceRef}
+              className="relative inline-flex flex-col items-center text-center max-w-full"
+            >
               {/* Top-Left Floating Sticker: startflag.png */}
               <div
                 ref={stickerStartRef}
@@ -662,19 +1004,17 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
 
               {/* Top Eyebrow */}
               <p
+                ref={eyebrowRef}
                 style={{ fontSize: "clamp(0.95rem, min(1.3vw, 2.2vh), 1.6rem)" }}
                 className="font-handwriting leading-none text-[#6B7280] mb-[0.35em] select-none"
               >
                 Portfolio of
               </p>
 
-              {/* Main Name in Figma Selection Box */}
+              {/* Main Name in Figma Selection Box (2-line stacked on < md, single line on md+) */}
               <div
                 ref={selectionBoxRef}
-                style={{
-                  fontSize: "clamp(2.4rem, min(6.2vw, 9.8vh), 7.25rem)",
-                }}
-                className="relative inline-block max-w-full border-[1.5px] border-[#36C5F0] px-[0.22em] py-[0.06em] origin-center will-change-transform"
+                className="relative inline-block max-w-full border-[1.5px] border-[#36C5F0] text-[clamp(3.1rem,15.5vw,4.75rem)] md:text-[clamp(2.4rem,min(6.2vw,9.8vh),7.25rem)] px-[0.22em] py-[0.08em] md:py-[0.06em] origin-center will-change-transform"
               >
                 {/* Four #36C5F0 corner handles with thin dark outline */}
                 <div
@@ -699,38 +1039,34 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                   className="absolute bottom-0 right-0 translate-x-1/2 translate-y-1/2 bg-[#36C5F0] border border-[#111827]"
                 />
 
-                <h1 className="font-[family-name:var(--font-archivo-black)] text-[1em] leading-[0.95] tracking-tight whitespace-nowrap uppercase text-[#111827]">
-                  ANDY LEEVEY
+                <h1 className="font-[family-name:var(--font-archivo-black)] text-[1em] leading-[0.93] md:leading-[0.95] tracking-tight uppercase text-[#111827] text-center md:whitespace-nowrap">
+                  <span className="block md:inline">ANDY</span>{" "}
+                  <span className="block md:inline">LEEVEY</span>
                 </h1>
               </div>
 
               {/* Three Coded Miro Sticky Notes Row */}
               <div
-                style={{ marginTop: "clamp(10px, min(1.1vw, 1.8vh), 20px)" }}
+                ref={stickyRowRef}
+                style={{ marginTop: "clamp(12px, min(1.1vw, 1.8vh), 20px)" }}
                 className="flex items-center justify-center"
               >
                 {/* Left Note (-6deg, z-10) */}
                 <div
                   ref={slot0Ref}
-                  style={{ width: "clamp(104px, min(14.5vw, 22vh), 260px)" }}
-                  className="relative z-10 shrink-0"
+                  className="relative z-10 shrink-0 w-[clamp(108px,30vw,148px)] md:w-[clamp(104px,min(14.5vw,22vh),260px)]"
                 >
                   <div
                     ref={note0MotionRef}
-                    className="w-full h-full [transform:rotate(-6deg)] motion-safe:md:opacity-0 will-change-transform"
+                    className="w-full h-full [transform:rotate(-6deg)] motion-safe:opacity-0 will-change-transform"
                   >
                     <MiroStickyNote
                       surfaceRef={note0SurfaceRef}
-                      contentClassName="px-[12%] text-left"
+                      contentClassName="px-[10%] md:px-[12%] text-left"
                       reactionEmoji="👍"
                       reactionLabel="React to Lead Product Designer note"
                     >
-                      <span
-                        style={{
-                          fontSize: "clamp(0.8rem, min(1.45vw, 2.2vh), 1.8rem)",
-                        }}
-                        className="font-sans font-bold text-[#111827] leading-[1.15] tracking-tight"
-                      >
+                      <span className="font-sans font-bold text-[#111827] text-[clamp(0.88rem,3.6vw,1.1rem)] md:text-[clamp(0.8rem,min(1.45vw,2.2vh),1.8rem)] leading-[1.15] tracking-tight">
                         Lead
                         <br />
                         Product
@@ -744,12 +1080,11 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 {/* Center Note (0deg, z-0, tucked behind outer edges via -mx-2) */}
                 <div
                   ref={slot1Ref}
-                  style={{ width: "clamp(104px, min(14.5vw, 22vh), 260px)" }}
-                  className="relative z-0 -mx-1.5 sm:-mx-2 shrink-0"
+                  className="relative z-0 -mx-1.5 sm:-mx-2 shrink-0 w-[clamp(108px,30vw,148px)] md:w-[clamp(104px,min(14.5vw,22vh),260px)]"
                 >
                   <div
                     ref={note1MotionRef}
-                    className="w-full h-full motion-safe:md:opacity-0 will-change-transform"
+                    className="w-full h-full motion-safe:opacity-0 will-change-transform"
                   >
                     <MiroStickyNote
                       surfaceRef={note1SurfaceRef}
@@ -757,12 +1092,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                       reactionEmoji="✨"
                       reactionLabel="React to ampersand note"
                     >
-                      <span
-                        style={{
-                          fontSize: "clamp(2.2rem, min(4.4vw, 6.8vh), 5.2rem)",
-                        }}
-                        className="font-sans font-bold text-[#111827] leading-none"
-                      >
+                      <span className="font-sans font-bold text-[#111827] text-[clamp(2.4rem,10vw,3.4rem)] md:text-[clamp(2.2rem,min(4.4vw,6.8vh),5.2rem)] leading-none">
                         &amp;
                       </span>
                     </MiroStickyNote>
@@ -772,25 +1102,19 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 {/* Right Note (+6deg, z-10) */}
                 <div
                   ref={slot2Ref}
-                  style={{ width: "clamp(104px, min(14.5vw, 22vh), 260px)" }}
-                  className="relative z-10 shrink-0"
+                  className="relative z-10 shrink-0 w-[clamp(108px,30vw,148px)] md:w-[clamp(104px,min(14.5vw,22vh),260px)]"
                 >
                   <div
                     ref={note2MotionRef}
-                    className="w-full h-full [transform:rotate(6deg)] motion-safe:md:opacity-0 will-change-transform"
+                    className="w-full h-full [transform:rotate(6deg)] motion-safe:opacity-0 will-change-transform"
                   >
                     <MiroStickyNote
                       surfaceRef={note2SurfaceRef}
-                      contentClassName="px-[12%] text-left"
+                      contentClassName="px-[10%] md:px-[12%] text-left"
                       reactionEmoji="🔥"
                       reactionLabel="React to CRO Specialist note"
                     >
-                      <span
-                        style={{
-                          fontSize: "clamp(0.8rem, min(1.45vw, 2.2vh), 1.8rem)",
-                        }}
-                        className="font-sans font-bold text-[#111827] leading-[1.15] tracking-tight"
-                      >
+                      <span className="font-sans font-bold text-[#111827] text-[clamp(0.88rem,3.6vw,1.1rem)] md:text-[clamp(0.8rem,min(1.45vw,2.2vh),1.8rem)] leading-[1.15] tracking-tight">
                         CRO
                         <br />
                         Specialist
@@ -805,6 +1129,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
 
         {/* Bottom-Pinned Scroll Cue */}
         <motion.a
+          ref={scrollCueRef}
           href="#about"
           onClick={handleScrollToAbout}
           style={{ opacity: scrollCueOpacity }}
@@ -842,34 +1167,37 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           </svg>
         </motion.a>
 
-        {/* Choreographed Andrew (Lead) Collaborative Cursor (Desktop >= 768px) */}
+        {/* Choreographed -> Ambient Browsing Andrew (Lead) Collaborative Cursor (Desktop + Mobile) */}
         <div
           ref={cursorRef}
           aria-hidden="true"
-          className={`hidden md:block absolute top-0 left-0 z-50 pointer-events-none opacity-0 will-change-transform ${
+          className={`absolute top-0 left-0 z-50 pointer-events-none opacity-0 will-change-transform ${
             hideCursor ? "invisible" : ""
           }`}
         >
-          <div className="relative -ml-[5px] -mt-[3px]">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-6 h-6"
-              style={{ transform: "rotate(-15deg)" }}
-            >
-              <path
-                d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86c.15-.15.35-.22.56-.22h7.66c.45 0 .67-.54.35-.85L5.5 3.21z"
-                fill={CURSOR_COLOR}
-                stroke="white"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-            </svg>
+          <div className="relative -ml-[5px] -mt-[3px] scale-[0.8] md:scale-100 origin-top-left">
+            <div ref={cursorIconRef} className="inline-block will-change-transform">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-6 h-6"
+                style={{ transform: "rotate(-15deg)" }}
+              >
+                <path
+                  d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86c.15-.15.35-.22.56-.22h7.66c.45 0 .67-.54.35-.85L5.5 3.21z"
+                  fill={CURSOR_COLOR}
+                  stroke="white"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
             <div
-              className="absolute top-6 left-5 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm whitespace-nowrap"
+              ref={cursorPillRef}
+              className="absolute top-6 left-5 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm whitespace-nowrap will-change-transform"
               style={{ backgroundColor: CURSOR_COLOR }}
             >
               Andrew (Lead)
