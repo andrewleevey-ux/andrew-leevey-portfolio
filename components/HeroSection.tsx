@@ -174,7 +174,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
       });
       stickers.forEach((el) => {
         if (!el) return;
-        el.classList.remove("motion-safe:md:opacity-0");
+        el.classList.remove("motion-safe:opacity-0");
         el.style.opacity = "1";
         el.style.transform = "translate3d(0px, 0px, 0px) scale(1)";
       });
@@ -229,31 +229,43 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
 
       const isMobile = window.innerWidth < 768;
 
-      // Compute safe open-whitespace browsing waypoints tailored to desktop vs mobile
+      // Compute safe open-whitespace browsing waypoints clear of stickers, stack, and copy
       let browseWaypoints: Array<{ x: number; y: number }>;
 
       if (isMobile) {
-        // Scaled-down (~80%) cursor + pill is ~108px wide x ~46px tall
-        const minX = 18;
-        const maxX = Math.max(40, containerWidth - 126);
-        const midX = minX + (maxX - minX) * 0.62;
+        // Keep scaled (~80%) cursor + pill inside central open corridors clear of corner stickers & stack
+        const safeLeft = Math.max(82, containerWidth * 0.24);
+        const safeRight = Math.max(safeLeft + 24, containerWidth - 156);
+        const centerX = (safeLeft + safeRight) / 2;
 
-        // Open upper canvas between fixed top nav (~92px) and eyebrow
+        // Upper whitespace band between top nav (~94px) and top stickers / eyebrow
         const upperMin = 98;
-        const upperMax = Math.max(upperMin + 4, eyebrowBox.top - 54);
+        const upperMax = Math.max(upperMin + 6, Math.min(eyebrowBox.top - 82, 152));
         const upperY = (upperMin + upperMax) / 2;
 
-        // Open lower canvas between sticky notes + badges and bottom scroll cue
-        const lowerMin = stickyRowBox.bottom + 34;
-        const lowerMax = Math.max(lowerMin + 4, scrollCueBox.top - 58);
+        // Lower whitespace band between bottom corner stickers/stack and bottom-pinned scroll cue
+        const lowerMin = Math.max(stickyRowBox.bottom + 64, stackCardBox.bottom - 26);
+        const lowerMax = Math.max(lowerMin + 6, scrollCueBox.top - 56);
         const lowerY = (lowerMin + lowerMax) / 2;
 
         browseWaypoints = [
-          { x: maxX - 6, y: upperY },
-          { x: minX + 10, y: clampNum(upperY + 8, upperMin, upperMax) },
-          { x: minX + 14, y: lowerY },
-          { x: maxX - 8, y: clampNum(lowerY - 6, lowerMin, lowerMax) },
-          { x: midX, y: clampNum(upperY - 6, upperMin, upperMax) },
+          { x: clampNum(centerX + 18, safeLeft, safeRight), y: upperY },
+          {
+            x: clampNum(safeLeft, safeLeft, safeRight),
+            y: clampNum(upperY + 8, upperMin, upperMax),
+          },
+          {
+            x: clampNum(safeLeft + 6, safeLeft, safeRight),
+            y: lowerY,
+          },
+          {
+            x: clampNum(safeRight - 6, safeLeft, safeRight),
+            y: clampNum(lowerY - 6, lowerMin, lowerMax),
+          },
+          {
+            x: clampNum(centerX - 8, safeLeft, safeRight),
+            y: clampNum(upperY - 4, upperMin, upperMax),
+          },
         ];
       } else {
         // Desktop open canvas waypoints mirroring CollaboratorCursor's casual whiteboard browsing
@@ -280,7 +292,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             y: lowerY,
           },
           {
-            x: clampNum(cpBox.right + 44, safeLeft, safeRight),
+            x: clampNum(cpBox.right + 36, safeLeft, safeRight),
             y: clampNum(lowerY - 12, cpBox.bottom + 18, lowerY + 12),
           },
           {
@@ -312,7 +324,6 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
       const [p0, p1, p2, p3, p4] = waypoints;
 
       if (smoothHandoff) {
-        // Smoothly glide from ending intro coordinates into first browsing waypoint (zero teleport/blink)
         await Promise.all([
           track(
             animate(
@@ -458,6 +469,56 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         );
       };
 
+      const popStickers = () => {
+        const startFlagPop = track(
+          animate(
+            stickers[0]!,
+            { opacity: [0, 1], scale: [0.72, 1] },
+            { type: "spring", stiffness: 360, damping: 22, mass: 0.7 }
+          )
+        );
+
+        const hurrayPop = track(
+          animate(
+            stickers[1]!,
+            { opacity: [0, 1], scale: [0.72, 1] },
+            {
+              type: "spring",
+              stiffness: 360,
+              damping: 22,
+              mass: 0.7,
+              delay: 0.05,
+            }
+          )
+        );
+
+        const pointPopAndNudge = (async () => {
+          await track(
+            animate(
+              stickers[2]!,
+              { opacity: [0, 1], scale: [0.72, 1] },
+              {
+                type: "spring",
+                stiffness: 380,
+                damping: 24,
+                mass: 0.7,
+                delay: 0.08,
+              }
+            )
+          );
+          if (isCancelled()) return;
+          await track(
+            animate(
+              stickers[2]!,
+              { x: [0, 8, 0, 6, 0] },
+              { duration: 0.36, ease: "easeInOut" }
+            )
+          );
+        })();
+
+        return Promise.all([startFlagPop, hurrayPop, pointPopAndNudge]);
+      };
+
       const run = async () => {
         // Wait for web fonts & layout stabilization before measuring fluid coordinates
         if (document.fonts && document.fonts.ready) {
@@ -482,7 +543,6 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           browseWaypoints,
         } = measureHeroGeometry();
 
-        // Exact 2D rotation arc helper for the top-right corner handle
         const getHandleArcDelta = (deg: number) => {
           const theta = (deg * Math.PI) / 180;
           const rx = selectionBoxMetrics.width / 2;
@@ -493,24 +553,22 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           };
         };
 
+        // Hide stickers at initial state on both desktop & mobile (Sticky stack stays visible)
+        stickers.forEach((el) => {
+          if (!el) return;
+          el.classList.remove("motion-safe:opacity-0");
+          el.style.opacity = "0";
+          el.style.transform = "scale(0.72)";
+        });
+
         if (isMobile) {
-          // MOBILE INTRO (< 768px): Quick -1.5deg -> 0deg handle nudge + sequential note pop-in (< 0.8s)
+          // MOBILE INTRO (< 768px): Lock each note strictly to its final resting angle (-6, 0, 6)
+          // so zero spin occurs, and pop them in sequentially (0.15s, 0.38s, 0.61s)
           noteMotions.forEach((el, i) => {
             if (!el) return;
             el.classList.remove("motion-safe:opacity-0");
-            track(
-              animate(
-                el,
-                {
-                  x: 0,
-                  y: 0,
-                  scale: 1.08,
-                  rotate: RESTING_ROTATIONS[i],
-                  opacity: 0,
-                },
-                { duration: 0 }
-              )
-            );
+            el.style.opacity = "0";
+            el.style.transform = `translate3d(0px, 0px, 0px) scale(0.88) rotate(${RESTING_ROTATIONS[i]}deg)`;
           });
 
           const startCursorX = clampNum(
@@ -528,17 +586,16 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             )
           );
           track(animate(cursorIcon, { rotate: 0 }, { duration: 0 }));
-          // Keep the Andrew (Lead) pill inside the right viewport edge while nudging the top-right handle
+          // Keep Andrew (Lead) pill inside right viewport edge while nudging top-right handle
           track(animate(cursorPill, { x: -96 }, { duration: 0 }));
 
           const mobileNudge = getHandleArcDelta(-1.5);
 
-          // Run handle nudge and sequential sticky note pop-in simultaneously
+          // Quick subtle -1.5deg -> 0deg box nudge right on load
           const handleNudgeSequence = (async () => {
             await wait(50);
             if (isCancelled()) return;
 
-            // Glide onto top-right #36C5F0 handle
             await track(
               animate(
                 cursor,
@@ -547,8 +604,8 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
               )
             );
             if (isCancelled()) return;
+            cursor.style.opacity = "1";
 
-            // Quick subtle -1.5deg box nudge
             await Promise.all([
               track(
                 animate(
@@ -573,7 +630,6 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             await wait(100);
             if (isCancelled()) return;
 
-            // Snap cleanly back to 0deg
             await Promise.all([
               track(
                 animate(
@@ -592,40 +648,47 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             ]);
           })();
 
-          // Pop 3 sticky notes sequentially: 110ms stagger, scale 1.08 -> 1.0, opacity 0 -> 1, ~260ms ease
+          // True independent one-by-one pop-in: 0.15s, 0.38s, 0.61s (~230ms apart)
+          // Each note animates opacity 0 -> 1, scale 0.88 -> 1.0 (~240ms ease-out) with rotation strictly locked
+          const staggerTimesMs = [150, 380, 610];
           const stickyPopSequence = Promise.all(
-            noteMotions.map((el, i) =>
-              track(
+            noteMotions.map(async (el, i) => {
+              await wait(staggerTimesMs[i]);
+              if (isCancelled() || !el) return;
+              const angle = RESTING_ROTATIONS[i];
+              await track(
                 animate(
-                  el!,
-                  { scale: 1, opacity: 1, rotate: RESTING_ROTATIONS[i] },
+                  el,
                   {
-                    duration: 0.26,
-                    delay: 0.08 + i * 0.11,
-                    ease: SNAPPY_EASE,
-                  }
+                    opacity: [0, 1],
+                    scale: [0.88, 1],
+                    rotate: [angle, angle],
+                  },
+                  { duration: 0.24, ease: "easeOut" }
                 )
-              )
-            )
-          ).then(() => {
-            if (!isCancelled()) {
-              return drawArrow(0.24, 0.14);
-            }
+              );
+            })
+          ).then(async () => {
+            if (isCancelled()) return;
+            // Pop the 3 decorative stickers gently and draw the downward arrow right after Note 3 lands
+            await Promise.all([popStickers(), drawArrow(0.24, 0.14)]);
           });
 
           await handleNudgeSequence;
           if (isCancelled()) return;
 
-          // Mark intro complete and seamlessly hand off cursor into mobile open-whitespace browsing
-          hasPlayedRef.current = true;
-          void stickyPopSequence;
-
-          await startAmbientBrowsingLoop(
+          // Smoothly hand off cursor into constrained mobile open-whitespace browsing
+          const browseHandoff = startAmbientBrowsingLoop(
             browseWaypoints,
             true,
             isCancelled,
             true
           );
+
+          await Promise.all([stickyPopSequence, browseHandoff]);
+          if (!isCancelled()) {
+            hasPlayedRef.current = true;
+          }
           return;
         }
 
@@ -640,7 +703,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             slotCenter.width > 0 ? stackYellowWidth / slotCenter.width : 0.52,
         }));
 
-        // 0.00s: Initial State — hide notes at stack coordinates, hide stickers, stage cursor
+        // 0.00s: Initial State — hide notes at stack coordinates, stage cursor
         noteMotions.forEach((el, i) => {
           if (!el) return;
           el.classList.remove("motion-safe:opacity-0");
@@ -654,18 +717,6 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 rotate: 0,
                 opacity: 0,
               },
-              { duration: 0 }
-            )
-          );
-        });
-
-        stickers.forEach((el) => {
-          if (!el) return;
-          el.classList.remove("motion-safe:md:opacity-0");
-          track(
-            animate(
-              el,
-              { opacity: 0, scale: 0.72, x: 0, y: 0 },
               { duration: 0 }
             )
           );
@@ -698,6 +749,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           )
         );
         if (isCancelled()) return;
+        cursor.style.opacity = "1";
 
         await Promise.all([
           track(
@@ -801,69 +853,13 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         await dragNoteFromStack(2);
         if (isCancelled()) return;
 
-        // 2.70s -> 3.15s: Pop stickers, draw arrow, and hand off cursor directly into ambient browsing (no fade-out!)
+        // 2.70s -> 3.15s: Pop stickers, draw arrow, and hand off cursor directly into ambient browsing
         hasPlayedRef.current = true;
 
-        const startFlagPop = track(
-          animate(
-            stickers[0]!,
-            { opacity: 1, scale: 1 },
-            { type: "spring", stiffness: 360, damping: 22, mass: 0.7 }
-          )
-        );
-
-        const hurrayPop = track(
-          animate(
-            stickers[1]!,
-            { opacity: 1, scale: 1 },
-            {
-              type: "spring",
-              stiffness: 360,
-              damping: 22,
-              mass: 0.7,
-              delay: 0.05,
-            }
-          )
-        );
-
-        const pointPopAndNudge = (async () => {
-          await track(
-            animate(
-              stickers[2]!,
-              { opacity: 1, scale: 1 },
-              {
-                type: "spring",
-                stiffness: 380,
-                damping: 24,
-                mass: 0.7,
-                delay: 0.08,
-              }
-            )
-          );
-          if (isCancelled()) return;
-          await track(
-            animate(
-              stickers[2]!,
-              { x: [0, 8, 0, 6, 0] },
-              { duration: 0.36, ease: "easeInOut" }
-            )
-          );
-        })();
-
-        const arrowDraw = drawArrow(0.28, 0.16);
-        const browseHandoff = startAmbientBrowsingLoop(
-          browseWaypoints,
-          false,
-          isCancelled,
-          true
-        );
-
         await Promise.all([
-          startFlagPop,
-          hurrayPop,
-          pointPopAndNudge,
-          arrowDraw,
-          browseHandoff,
+          popStickers(),
+          drawArrow(0.28, 0.16),
+          startAmbientBrowsingLoop(browseWaypoints, false, isCancelled, true),
         ]);
       };
 
@@ -921,8 +917,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
               <div
                 ref={stickerStartRef}
                 aria-hidden="true"
-                style={{ width: "clamp(64px, min(6.2vw, 9.6vh), 116px)" }}
-                className="hidden md:block motion-safe:md:opacity-0 absolute right-[105%] -top-[14%] z-10 will-change-transform"
+                className="motion-safe:opacity-0 absolute left-[3%] -top-[30%] md:left-auto md:right-[105%] md:-top-[14%] w-[clamp(46px,13vw,56px)] md:w-[clamp(64px,min(6.2vw,9.6vh),116px)] z-10 will-change-transform"
               >
                 <div className="transition-transform duration-200 hover:-translate-y-1 motion-reduce:hover:translate-y-0">
                   <Image
@@ -941,8 +936,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
               <div
                 ref={stickerHurrayRef}
                 aria-hidden="true"
-                style={{ width: "clamp(66px, min(6.6vw, 10.2vh), 120px)" }}
-                className="hidden md:block motion-safe:md:opacity-0 absolute left-[105%] -top-[16%] z-10 will-change-transform"
+                className="motion-safe:opacity-0 absolute right-[3%] -top-[31%] md:right-auto md:left-[105%] md:-top-[16%] w-[clamp(48px,13.5vw,56px)] md:w-[clamp(66px,min(6.6vw,10.2vh),120px)] z-10 will-change-transform"
               >
                 <div className="transition-transform duration-200 hover:-translate-y-1 motion-reduce:hover:translate-y-0">
                   <Image
@@ -957,12 +951,11 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 </div>
               </div>
 
-              {/* Mid-Left Floating Sticker: point.png */}
+              {/* Lower/Mid-Left Floating Sticker: point.png */}
               <div
                 ref={stickerPointRef}
                 aria-hidden="true"
-                style={{ width: "clamp(58px, min(5.6vw, 8.8vh), 106px)" }}
-                className="hidden md:block motion-safe:md:opacity-0 absolute right-[98%] top-[68%] -translate-y-1/2 z-10 will-change-transform"
+                className="motion-safe:opacity-0 absolute left-[3%] top-[110%] md:left-auto md:right-[98%] md:top-[68%] md:-translate-y-1/2 w-[clamp(46px,12.5vw,54px)] md:w-[clamp(58px,min(5.6vw,8.8vh),106px)] z-10 will-change-transform"
               >
                 <div className="transition-transform duration-200 hover:-translate-y-1 motion-reduce:hover:translate-y-0">
                   <Image
@@ -977,11 +970,10 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 </div>
               </div>
 
-              {/* Lower-Right Sticky Stack Card (Desktop >= 768px) */}
+              {/* Lower-Right Sticky Stack Card (Visible on Mobile + Desktop) */}
               <div
                 ref={stackCardRef}
-                style={{ width: "clamp(96px, min(9.5vw, 14.5vh), 175px)" }}
-                className="hidden md:block absolute left-[101%] top-[74%] -translate-y-1/2 z-10"
+                className="absolute right-[3%] top-[108%] md:right-auto md:left-[106%] lg:left-[113%] md:top-[98%] md:-translate-y-1/2 w-[clamp(68px,19vw,78px)] md:w-[clamp(96px,min(9.5vw,14.5vh),175px)] z-10"
               >
                 <div className="relative rounded-xl drop-shadow-[0_10px_20px_rgba(0,0,0,0.1)]">
                   <Image
@@ -1058,7 +1050,8 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 >
                   <div
                     ref={note0MotionRef}
-                    className="w-full h-full [transform:rotate(-6deg)] motion-safe:opacity-0 will-change-transform"
+                    style={{ transform: "rotate(-6deg)" }}
+                    className="w-full h-full motion-safe:opacity-0 will-change-transform"
                   >
                     <MiroStickyNote
                       surfaceRef={note0SurfaceRef}
@@ -1084,6 +1077,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 >
                   <div
                     ref={note1MotionRef}
+                    style={{ transform: "rotate(0deg)" }}
                     className="w-full h-full motion-safe:opacity-0 will-change-transform"
                   >
                     <MiroStickyNote
@@ -1106,7 +1100,8 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
                 >
                   <div
                     ref={note2MotionRef}
-                    className="w-full h-full [transform:rotate(6deg)] motion-safe:opacity-0 will-change-transform"
+                    style={{ transform: "rotate(6deg)" }}
+                    className="w-full h-full motion-safe:opacity-0 will-change-transform"
                   >
                     <MiroStickyNote
                       surfaceRef={note2SurfaceRef}
