@@ -562,8 +562,10 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         });
 
         if (isMobile) {
-          // MOBILE INTRO (< 768px): Lock each note strictly to its final resting angle (-6, 0, 6)
-          // so zero spin occurs, and pop them in sequentially (0.15s, 0.38s, 0.61s)
+          // MOBILE INTRO (< 768px):
+          // Beat 1: Quick -1.5deg -> 0deg box nudge first (all 3 sticky notes stay opacity: 0)
+          // Beat 2: Delayed one-by-one post-it pop-in right after box snaps back (~0.96s, 1.19s, 1.42s; zero spin)
+          // Beat 3: Follow-on stickers + arrow draw-in right after Note 3 lands (total < 2.2s)
           noteMotions.forEach((el, i) => {
             if (!el) return;
             el.classList.remove("motion-safe:opacity-0");
@@ -591,69 +593,76 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
 
           const mobileNudge = getHandleArcDelta(-1.5);
 
-          // Quick subtle -1.5deg -> 0deg box nudge right on load
-          const handleNudgeSequence = (async () => {
-            await wait(50);
-            if (isCancelled()) return;
+          // Beat 1 (~0.00s -> 0.86s): Box nudge completes first while all 3 notes remain hidden
+          await wait(140);
+          if (isCancelled()) return;
 
-            await track(
+          await track(
+            animate(
+              cursor,
+              { x: handlePos.x, y: handlePos.y, opacity: 1 },
+              { duration: 0.26, ease: SNAPPY_EASE }
+            )
+          );
+          if (isCancelled()) return;
+          cursor.style.opacity = "1";
+
+          await Promise.all([
+            track(
+              animate(
+                selectionBox,
+                { rotate: -1.5 },
+                { duration: 0.18, ease: SNAPPY_EASE }
+              )
+            ),
+            track(
               animate(
                 cursor,
-                { x: handlePos.x, y: handlePos.y, opacity: 1 },
-                { duration: 0.24, ease: SNAPPY_EASE }
+                {
+                  x: handlePos.x + mobileNudge.dx,
+                  y: handlePos.y + mobileNudge.dy,
+                },
+                { duration: 0.18, ease: SNAPPY_EASE }
               )
-            );
-            if (isCancelled()) return;
-            cursor.style.opacity = "1";
+            ),
+          ]);
+          if (isCancelled()) return;
 
-            await Promise.all([
-              track(
-                animate(
-                  selectionBox,
-                  { rotate: -1.5 },
-                  { duration: 0.16, ease: SNAPPY_EASE }
-                )
-              ),
-              track(
-                animate(
-                  cursor,
-                  {
-                    x: handlePos.x + mobileNudge.dx,
-                    y: handlePos.y + mobileNudge.dy,
-                  },
-                  { duration: 0.16, ease: SNAPPY_EASE }
-                )
-              ),
-            ]);
-            if (isCancelled()) return;
+          await wait(120);
+          if (isCancelled()) return;
 
-            await wait(100);
-            if (isCancelled()) return;
+          await Promise.all([
+            track(
+              animate(
+                selectionBox,
+                { rotate: 0 },
+                { duration: 0.16, ease: SNAPPY_EASE }
+              )
+            ),
+            track(
+              animate(
+                cursor,
+                { x: handlePos.x, y: handlePos.y },
+                { duration: 0.16, ease: SNAPPY_EASE }
+              )
+            ),
+          ]);
+          if (isCancelled()) return;
 
-            await Promise.all([
-              track(
-                animate(
-                  selectionBox,
-                  { rotate: 0 },
-                  { duration: 0.14, ease: SNAPPY_EASE }
-                )
-              ),
-              track(
-                animate(
-                  cursor,
-                  { x: handlePos.x, y: handlePos.y },
-                  { duration: 0.14, ease: SNAPPY_EASE }
-                )
-              ),
-            ]);
-          })();
+          // Smoothly hand off cursor into constrained mobile open-whitespace browsing
+          const browseHandoff = startAmbientBrowsingLoop(
+            browseWaypoints,
+            true,
+            isCancelled,
+            true
+          );
 
-          // True independent one-by-one pop-in: 0.15s, 0.38s, 0.61s (~230ms apart)
+          // Beat 2 (~0.96s -> 1.66s): Sequential one-by-one pop-in (+100ms, +330ms, +560ms after snap-back)
           // Each note animates opacity 0 -> 1, scale 0.88 -> 1.0 (~240ms ease-out) with rotation strictly locked
-          const staggerTimesMs = [150, 380, 610];
+          const postNudgeStaggerMs = [100, 330, 560];
           const stickyPopSequence = Promise.all(
             noteMotions.map(async (el, i) => {
-              await wait(staggerTimesMs[i]);
+              await wait(postNudgeStaggerMs[i]);
               if (isCancelled() || !el) return;
               const angle = RESTING_ROTATIONS[i];
               await track(
@@ -670,20 +679,9 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             })
           ).then(async () => {
             if (isCancelled()) return;
-            // Pop the 3 decorative stickers gently and draw the downward arrow right after Note 3 lands
+            // Beat 3 (~1.66s -> 2.10s): Pop decorative stickers gently and draw downward arrow right after Note 3 settles
             await Promise.all([popStickers(), drawArrow(0.24, 0.14)]);
           });
-
-          await handleNudgeSequence;
-          if (isCancelled()) return;
-
-          // Smoothly hand off cursor into constrained mobile open-whitespace browsing
-          const browseHandoff = startAmbientBrowsingLoop(
-            browseWaypoints,
-            true,
-            isCancelled,
-            true
-          );
 
           await Promise.all([stickyPopSequence, browseHandoff]);
           if (!isCancelled()) {
