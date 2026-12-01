@@ -49,11 +49,17 @@ export default function MiroStickyNote({
         onClick={() => setReacted((prev) => !prev)}
         aria-pressed={reacted}
         aria-label={reactionLabel}
-        className="absolute -bottom-3 left-2.5 w-7 h-7 bg-white rounded-[6px] shadow-[0_2px_6px_rgba(0,0,0,0.14)] flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36C5F0]"
+        style={{
+          width: "clamp(22px, min(2vw, 3vh), 36px)",
+          height: "clamp(22px, min(2vw, 3vh), 36px)",
+          bottom: "calc(clamp(22px, min(2vw, 3vh), 36px) * -0.42)",
+          left: "7%",
+        }}
+        className="absolute bg-white rounded-[6px] shadow-[0_2px_6px_rgba(0,0,0,0.14)] flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36C5F0]"
       >
         <svg
           viewBox="0 0 24 24"
-          className="w-4 h-4 text-[#111827]"
+          className="w-[58%] h-[58%] text-[#111827]"
           fill="none"
           stroke="currentColor"
           strokeWidth="2.1"
@@ -75,7 +81,13 @@ export default function MiroStickyNote({
           type="button"
           onClick={() => setReacted(false)}
           aria-label={`Remove ${reactionEmoji} reaction`}
-          className="absolute -bottom-3 left-11 h-7 px-2 bg-white rounded-[6px] shadow-[0_2px_6px_rgba(0,0,0,0.14)] inline-flex items-center gap-1 text-[11px] font-semibold text-[#111827] leading-none transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36C5F0]"
+          style={{
+            height: "clamp(22px, min(2vw, 3vh), 36px)",
+            bottom: "calc(clamp(22px, min(2vw, 3vh), 36px) * -0.42)",
+            left: "calc(7% + clamp(22px, min(2vw, 3vh), 36px) + 6px)",
+            fontSize: "clamp(10px, min(0.85vw, 1.3vh), 13px)",
+          }}
+          className="absolute px-2 bg-white rounded-[6px] shadow-[0_2px_6px_rgba(0,0,0,0.14)] inline-flex items-center gap-1 font-semibold text-[#111827] leading-none transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36C5F0]"
         >
           <span aria-hidden="true">{reactionEmoji}</span>
           <span>1</span>

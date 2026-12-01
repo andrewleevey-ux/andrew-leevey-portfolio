@@ -22,12 +22,13 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans text-lg leading-relaxed selection:bg-slate-200 dot-grid pb-24">
       <GuestCursor />
-      <main className="max-w-5xl mx-auto px-6 pb-24">
+      <main className="w-full pb-24">
         {/* Hero Section */}
         <HeroSection hideCursor={Boolean(activeCaseStudy)} />
 
-        {/* Scroll-Reveal About Me Section */}
-        <AboutMeSection />
+        <div className="max-w-5xl mx-auto px-6">
+          {/* Scroll-Reveal About Me Section */}
+          <AboutMeSection />
 
         {/* Lean Product Process Section */}
         <ScrollSection id="lean-process" className="py-24 md:py-32">
@@ -410,6 +411,7 @@ export default function Home() {
           </div>
         </ScrollSection>
         <CaseStudyModal activeCaseStudy={activeCaseStudy} onClose={() => setActiveCaseStudy(null)} />
+        </div>
       </main>
 
       <footer className="border-t border-slate-200 mt-20">
