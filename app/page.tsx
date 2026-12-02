@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Users, Link as LinkIcon, Download } from "lucide-react";
 import Image from "next/image";
 import { Archivo_Black } from "next/font/google";
+import { motion, useReducedMotion } from "framer-motion";
 import CollaboratorCursor from "../components/CollaboratorCursor";
 import GuestCursor from "../components/GuestCursor";
 import DynamicYear from "../components/DynamicYear";
@@ -19,6 +20,7 @@ const archivoBlack = Archivo_Black({
 
 export default function Home() {
   const [activeCaseStudy, setActiveCaseStudy] = useState<string | null>(null);
+  const shouldReduceMotion = useReducedMotion();
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans text-lg leading-relaxed selection:bg-slate-200 dot-grid pb-24">
       <GuestCursor />
@@ -73,7 +75,33 @@ export default function Home() {
             mobileInitialPosition={{ top: "1.25rem", left: "0.75rem" }}
             delay={2}
           />}
-          <div className="flex items-center justify-center mb-12">
+          <div className="relative flex items-center justify-center mb-12">
+            {/* Decorative Coffee Cheers Sticker */}
+            <motion.div
+              aria-hidden="true"
+              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.85 }}
+              animate={shouldReduceMotion ? { opacity: 1, scale: 1 } : undefined}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 320, damping: 24, mass: 0.75 }
+              }
+              className="absolute bottom-[calc(100%+84px)] left-4 md:bottom-[104%] md:left-0 lg:bottom-[58%] lg:left-[clamp(-156px,calc(508px-50vw),-12px)] z-10 w-[clamp(88px,24vw,104px)] md:w-[clamp(76px,8.8vw,92px)] lg:w-[clamp(96px,8.5vw,132px)] will-change-transform"
+            >
+              <div className="transition-transform duration-200 hover:-translate-y-1 hover:scale-105 hover:-rotate-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:hover:rotate-0">
+                <Image
+                  src="/images/coffeecheers.png"
+                  alt=""
+                  aria-hidden="true"
+                  width={982}
+                  height={982}
+                  sizes="(max-width: 767px) 104px, (max-width: 1023px) 92px, 132px"
+                  className="w-full h-auto max-w-none select-none pointer-events-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.08)]"
+                />
+              </div>
+            </motion.div>
             <h2 className={`${archivoBlack.className} text-black text-5xl md:text-[80px] uppercase leading-none text-center w-full`}>Case Studies</h2>
           </div>
           <div className="flex flex-col gap-12">
