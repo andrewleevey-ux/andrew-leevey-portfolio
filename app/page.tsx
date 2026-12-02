@@ -66,6 +66,11 @@ export default function Home() {
               y: [0, 140, 140, 90, 90, 320, 320, 260],
             }}
             initialPosition={{ top: "15%", left: "-7rem" }}
+            mobilePathCoordinates={{
+              x: [0, 72, 72, 152, 152, 88, 88, 0],
+              y: [0, 10, 10, 2, 2, 12, 12, 0],
+            }}
+            mobileInitialPosition={{ top: "1.25rem", left: "0.75rem" }}
             delay={2}
           />}
           <div className="flex items-center justify-center mb-12">
@@ -160,6 +165,11 @@ export default function Home() {
               y: [0, -30, 20, 60, 10, 0],
             }}
             initialPosition={{ top: "3rem", left: "-2rem" }}
+            mobilePathCoordinates={{
+              x: [0, 44, 92, 58, 16, 0],
+              y: [0, -4, 8, 12, 2, 0],
+            }}
+            mobileInitialPosition={{ top: "1.125rem", left: "3rem" }}
             delay={2}
           />}
           <div className="flex items-center justify-center mb-12">

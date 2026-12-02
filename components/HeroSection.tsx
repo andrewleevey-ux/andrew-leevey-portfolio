@@ -14,6 +14,10 @@ import MiroStickyNote, {
   STICKY_DRAG_SHADOW,
   STICKY_REST_SHADOW,
 } from "./MiroStickyNote";
+import CollaborativeCursorVisual, {
+  CURSOR_PILL_OFFSET_DESKTOP,
+  CURSOR_PILL_OFFSET_MOBILE,
+} from "./CollaborativeCursorVisual";
 
 interface HeroSectionProps {
   hideCursor?: boolean;
@@ -221,61 +225,115 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
       const eyebrowBox = measureLocalBox(eyebrow);
       const selectionBoxMetrics = measureLocalBox(selectionBox);
       const handlePos = measureLocalBox(topRightHandle);
-      const stickyRowBox = measureLocalBox(stickyRow);
       const scrollCueBox = measureLocalBox(scrollCue);
       const stackPos = measureLocalBox(stackCenter);
       const stackCardBox = measureLocalBox(stackCard);
+      const stickerStartBox = measureLocalBox(stickers[0]!);
+      const stickerHurrayBox = measureLocalBox(stickers[1]!);
       const slotCenters = slots.map((slot) => measureLocalBox(slot!));
 
       const isMobile = window.innerWidth < 768;
+      const pillLeftOffset = isMobile
+        ? CURSOR_PILL_OFFSET_MOBILE.left
+        : CURSOR_PILL_OFFSET_DESKTOP.left;
+      const pillTopOffset = isMobile
+        ? CURSOR_PILL_OFFSET_MOBILE.top
+        : CURSOR_PILL_OFFSET_DESKTOP.top;
+      const pillWidth = cursorPill.offsetWidth || (isMobile ? 108 : 124);
+      const pillHeight = cursorPill.offsetHeight || (isMobile ? 22 : 26);
+      const cursorRightExtent = pillLeftOffset + pillWidth;
+      const cursorTotalHeight = pillTopOffset + pillHeight;
 
       // Compute safe open-whitespace browsing waypoints clear of stickers, stack, and copy
       let browseWaypoints: Array<{ x: number; y: number }>;
 
       if (isMobile) {
-        // Keep scaled (~80%) cursor + pill inside central open corridors clear of corner stickers & stack
-        const safeLeft = Math.max(82, containerWidth * 0.24);
-        const safeRight = Math.max(safeLeft + 24, containerWidth - 156);
-        const centerX = (safeLeft + safeRight) / 2;
+        // Keep Andrew (Lead) strictly inside the upper open dot-grid breathing band
+        // (below fixed top nav, above eyebrow, and clear of top corner stickers)
+        // so it never drifts across the headline, sticky notes, or scroll cue.
+        const viewportSafeLeft = 16;
+        const viewportSafeRight = Math.max(
+          viewportSafeLeft,
+          containerWidth - cursorRightExtent - 14
+        );
 
-        // Upper whitespace band between top nav (~94px) and top stickers / eyebrow
-        const upperMin = 98;
-        const upperMax = Math.max(upperMin + 6, Math.min(eyebrowBox.top - 82, 152));
-        const upperY = (upperMin + upperMax) / 2;
+        const upperMin = 94;
+        const upperMax = Math.max(
+          upperMin + 6,
+          eyebrowBox.top - cursorTotalHeight - 12
+        );
 
-        // Lower whitespace band between bottom corner stickers/stack and bottom-pinned scroll cue
-        const lowerMin = Math.max(stickyRowBox.bottom + 64, stackCardBox.bottom - 26);
-        const lowerMax = Math.max(lowerMin + 6, scrollCueBox.top - 56);
-        const lowerY = (lowerMin + lowerMax) / 2;
+        const topStickerTop = Math.min(stickerStartBox.top, stickerHurrayBox.top);
+        const canStayAboveStickers =
+          topStickerTop - cursorTotalHeight - 8 >= upperMin + 12;
+
+        let safeLeft: number;
+        let safeRight: number;
+        let bandTop: number;
+        let bandBottom: number;
+
+        if (canStayAboveStickers) {
+          safeLeft = viewportSafeLeft;
+          safeRight = viewportSafeRight;
+          bandTop = upperMin;
+          bandBottom = Math.min(upperMax, topStickerTop - cursorTotalHeight - 8);
+        } else {
+          const betweenLeft = Math.max(
+            viewportSafeLeft,
+            stickerStartBox.right + 10
+          );
+          const betweenRight = Math.min(
+            viewportSafeRight,
+            stickerHurrayBox.left - cursorRightExtent - 10
+          );
+
+          if (betweenRight >= betweenLeft + 12) {
+            safeLeft = betweenLeft;
+            safeRight = betweenRight;
+          } else {
+            safeLeft = viewportSafeLeft;
+            safeRight = viewportSafeRight;
+          }
+          bandTop = upperMin;
+          bandBottom = upperMax;
+        }
+
+        const midX = (safeLeft + safeRight) / 2;
+        const midY = (bandTop + bandBottom) / 2;
+        const spanX = safeRight - safeLeft;
+        const spanY = Math.min(24, Math.max(0, (bandBottom - bandTop) / 2));
 
         browseWaypoints = [
-          { x: clampNum(centerX + 18, safeLeft, safeRight), y: upperY },
+          {
+            x: clampNum(midX + spanX * 0.22, safeLeft, safeRight),
+            y: clampNum(midY - spanY * 0.25, bandTop, bandBottom),
+          },
           {
             x: clampNum(safeLeft, safeLeft, safeRight),
-            y: clampNum(upperY + 8, upperMin, upperMax),
+            y: clampNum(midY + spanY * 0.35, bandTop, bandBottom),
           },
           {
-            x: clampNum(safeLeft + 6, safeLeft, safeRight),
-            y: lowerY,
+            x: clampNum(midX - spanX * 0.1, safeLeft, safeRight),
+            y: clampNum(midY - spanY * 0.5, bandTop, bandBottom),
           },
           {
-            x: clampNum(safeRight - 6, safeLeft, safeRight),
-            y: clampNum(lowerY - 6, lowerMin, lowerMax),
+            x: clampNum(safeRight, safeLeft, safeRight),
+            y: clampNum(midY + spanY * 0.3, bandTop, bandBottom),
           },
           {
-            x: clampNum(centerX - 8, safeLeft, safeRight),
-            y: clampNum(upperY - 4, upperMin, upperMax),
+            x: clampNum(midX + spanX * 0.08, safeLeft, safeRight),
+            y: clampNum(midY - spanY * 0.15, bandTop, bandBottom),
           },
         ];
       } else {
         // Desktop open canvas waypoints mirroring CollaboratorCursor's casual whiteboard browsing
-        const safeRight = Math.max(200, containerWidth - 156);
+        const safeRight = Math.max(200, containerWidth - cursorRightExtent - 20);
         const safeLeft = 52;
         const upperY = clampNum(cpBox.top - 34, 108, Math.max(108, cpBox.top));
         const lowerY = clampNum(
           cpBox.bottom + 54,
           cpBox.bottom + 24,
-          Math.max(cpBox.bottom + 24, scrollCueBox.top - 56)
+          Math.max(cpBox.bottom + 24, scrollCueBox.top - cursorTotalHeight - 16)
         );
 
         browseWaypoints = [
@@ -306,6 +364,8 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         isMobile,
         containerWidth,
         containerHeight,
+        pillLeftOffset,
+        cursorRightExtent,
         selectionBoxMetrics,
         handlePos,
         stackPos,
@@ -535,6 +595,8 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         const {
           isMobile,
           containerWidth,
+          pillLeftOffset,
+          cursorRightExtent,
           selectionBoxMetrics,
           handlePos,
           stackPos,
@@ -574,11 +636,20 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           });
 
           const startCursorX = clampNum(
-            handlePos.x + 26,
-            24,
-            Math.max(40, containerWidth - 118)
+            handlePos.x + 22,
+            20,
+            Math.max(24, containerWidth - 28)
           );
           const startCursorY = Math.max(96, handlePos.y - 38);
+
+          // Keep Andrew (Lead) pill cleanly inside both viewport edges while nudging top-right handle
+          const furthestHandleX = Math.max(handlePos.x, startCursorX);
+          const rawPillShiftX = Math.min(
+            0,
+            containerWidth - 12 - (furthestHandleX + cursorRightExtent)
+          );
+          const minPillShiftX = -(handlePos.x + pillLeftOffset - 12);
+          const handlePillShiftX = Math.max(minPillShiftX, rawPillShiftX);
 
           track(
             animate(
@@ -588,8 +659,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             )
           );
           track(animate(cursorIcon, { rotate: 0 }, { duration: 0 }));
-          // Keep Andrew (Lead) pill inside right viewport edge while nudging top-right handle
-          track(animate(cursorPill, { x: -96 }, { duration: 0 }));
+          track(animate(cursorPill, { x: handlePillShiftX }, { duration: 0 }));
 
           const mobileNudge = getHandleArcDelta(-1.5);
 
@@ -724,7 +794,11 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
           animate(
             cursor,
             {
-              x: handlePos.x + Math.max(64, stackCardBox.width * 0.65),
+              x: clampNum(
+                handlePos.x + Math.max(64, stackCardBox.width * 0.65),
+                40,
+                Math.max(40, containerWidth - cursorRightExtent - 16)
+              ),
               y: handlePos.y - Math.max(36, stackCardBox.height * 0.25),
               opacity: 0,
             },
@@ -1168,34 +1242,12 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
             hideCursor ? "invisible" : ""
           }`}
         >
-          <div className="relative -ml-[5px] -mt-[3px] scale-[0.8] md:scale-100 origin-top-left">
-            <div ref={cursorIconRef} className="inline-block will-change-transform">
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-6 h-6"
-                style={{ transform: "rotate(-15deg)" }}
-              >
-                <path
-                  d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86c.15-.15.35-.22.56-.22h7.66c.45 0 .67-.54.35-.85L5.5 3.21z"
-                  fill={CURSOR_COLOR}
-                  stroke="white"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <div
-              ref={cursorPillRef}
-              className="absolute top-6 left-5 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm whitespace-nowrap will-change-transform"
-              style={{ backgroundColor: CURSOR_COLOR }}
-            >
-              Andrew (Lead)
-            </div>
-          </div>
+          <CollaborativeCursorVisual
+            label="Andrew (Lead)"
+            color={CURSOR_COLOR}
+            iconRef={cursorIconRef}
+            pillRef={cursorPillRef}
+          />
         </div>
       </div>
     </ScrollSection>
