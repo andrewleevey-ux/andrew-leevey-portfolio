@@ -1,11 +1,16 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
+import CollaborativeCursorVisual, {
+  CURSOR_PILL_OFFSET_DESKTOP,
+  CURSOR_PILL_OFFSET_MOBILE,
+} from "./CollaborativeCursorVisual";
 
 const COLORS = ["#22c55e", "#a855f7", "#f97316"]; // green-500, purple-500, orange-500
 
 export default function GuestCursor() {
   const cursorRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
   const [color, setColor] = useState("#22c55e");
   const [mounted, setMounted] = useState(false);
 
@@ -16,16 +21,37 @@ export default function GuestCursor() {
     setColor(randomColor);
     setMounted(true);
 
-    const updatePosition = (e: MouseEvent) => {
-      if (cursorRef.current) {
-        cursorRef.current.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    const updatePosition = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const cursorEl = cursorRef.current;
+      if (!cursorEl) return;
+
+      cursorEl.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+
+      const pillEl = pillRef.current;
+      if (pillEl) {
+        const isMobile = window.innerWidth < 768;
+        const pillLeft = isMobile
+          ? CURSOR_PILL_OFFSET_MOBILE.left
+          : CURSOR_PILL_OFFSET_DESKTOP.left;
+        const pillWidth = pillEl.offsetWidth || (isMobile ? 104 : 118);
+        const overflowRight =
+          e.clientX + pillLeft + pillWidth - (window.innerWidth - 10);
+
+        if (overflowRight > 0) {
+          const minShiftX = -(e.clientX + pillLeft - 10);
+          const shiftX = Math.max(minShiftX, -overflowRight);
+          pillEl.style.transform = `translateX(${shiftX}px)`;
+        } else if (pillEl.style.transform) {
+          pillEl.style.transform = "";
+        }
       }
     };
 
-    window.addEventListener("mousemove", updatePosition);
+    window.addEventListener("pointermove", updatePosition, { passive: true });
 
     return () => {
-      window.removeEventListener("mousemove", updatePosition);
+      window.removeEventListener("pointermove", updatePosition);
     };
   }, []);
 
@@ -34,38 +60,19 @@ export default function GuestCursor() {
   return (
     <div
       ref={cursorRef}
-      className="fixed z-[9999] pointer-events-none transition-transform duration-75 ease-out"
+      aria-hidden="true"
+      className="fixed z-[9999] pointer-events-none motion-safe:transition-transform motion-safe:duration-75 motion-safe:ease-out will-change-transform"
       style={{
-        transform: `translate(-100px, -100px)`,
+        transform: "translate3d(-100px, -100px, 0)",
         left: 0,
         top: 0,
       }}
     >
-      <div className="relative" style={{ left: "-4px", top: "-4px" }}>
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="w-6 h-6"
-          style={{ color, transform: "rotate(-15deg)" }}
-        >
-          <path
-            d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86c.15-.15.35-.22.56-.22h7.66c.45 0 .67-.54.35-.85L5.5 3.21z"
-            fill="currentColor"
-            stroke="white"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <div
-          className="absolute top-6 left-5 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm whitespace-nowrap"
-          style={{ backgroundColor: color }}
-        >
-          Visiting Guest
-        </div>
-      </div>
+      <CollaborativeCursorVisual
+        label="Visiting Guest"
+        color={color}
+        pillRef={pillRef}
+      />
     </div>
   );
 }
