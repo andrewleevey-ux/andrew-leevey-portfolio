@@ -88,7 +88,7 @@ export default function Home() {
                   ? { duration: 0 }
                   : { type: "spring", stiffness: 320, damping: 24, mass: 0.75 }
               }
-              className="absolute -top-3.5 -left-2 md:top-auto md:bottom-[104%] md:left-0 lg:bottom-[58%] lg:-left-3 xl:-left-10 z-10 w-[clamp(54px,15vw,64px)] md:w-[clamp(76px,8.8vw,92px)] lg:w-[clamp(96px,8.5vw,132px)] will-change-transform"
+              className="absolute bottom-[calc(100%+84px)] left-4 md:bottom-[104%] md:left-0 lg:bottom-[58%] lg:left-[clamp(-156px,calc(508px-50vw),-12px)] z-10 w-[clamp(88px,24vw,104px)] md:w-[clamp(76px,8.8vw,92px)] lg:w-[clamp(96px,8.5vw,132px)] will-change-transform"
             >
               <div className="transition-transform duration-200 hover:-translate-y-1 hover:scale-105 hover:-rotate-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:hover:rotate-0">
                 <Image
@@ -97,7 +97,7 @@ export default function Home() {
                   aria-hidden="true"
                   width={982}
                   height={982}
-                  sizes="(max-width: 767px) 64px, (max-width: 1023px) 92px, 132px"
+                  sizes="(max-width: 767px) 104px, (max-width: 1023px) 92px, 132px"
                   className="w-full h-auto max-w-none select-none pointer-events-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.08)]"
                 />
               </div>
