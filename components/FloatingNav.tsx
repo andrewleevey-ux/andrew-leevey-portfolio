@@ -190,21 +190,17 @@ export default function FloatingNav() {
                   setActiveSection(item.section);
                 }
               }}
-              className="group relative inline-flex items-center whitespace-nowrap px-3 py-1.5 border-[1.5px] border-transparent hover:border-[#36C5F0] hover:bg-[#36C5F0]/5 text-black transition-colors duration-150 text-sm font-medium"
+              className="group relative inline-flex items-center whitespace-nowrap rounded-[4px] px-3 py-1.5 text-sm font-medium text-black transition-colors duration-150 hover:bg-[#36C5F0] hover:text-white focus-visible:bg-[#36C5F0] focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36C5F0]"
             >
               <span className="relative inline-block">
                 {item.label}
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute left-0 -bottom-1 w-full h-[4px] bg-[#36C5F0] origin-left transition-transform duration-200 ease-out ${
+                  className={`pointer-events-none absolute left-0 -bottom-1 w-full h-[4px] bg-[#36C5F0] origin-left transition-[transform,opacity] duration-200 ease-out group-hover:opacity-0 group-focus-visible:opacity-0 ${
                     item.isActive ? "scale-x-100" : "scale-x-0"
                   }`}
                 />
               </span>
-              <span aria-hidden="true" className="pointer-events-none absolute w-1.5 h-1.5 bg-white border-[1.5px] border-[#36C5F0] opacity-0 group-hover:opacity-100 transition-opacity duration-150 -top-1 -left-1" />
-              <span aria-hidden="true" className="pointer-events-none absolute w-1.5 h-1.5 bg-white border-[1.5px] border-[#36C5F0] opacity-0 group-hover:opacity-100 transition-opacity duration-150 -top-1 -right-1" />
-              <span aria-hidden="true" className="pointer-events-none absolute w-1.5 h-1.5 bg-white border-[1.5px] border-[#36C5F0] opacity-0 group-hover:opacity-100 transition-opacity duration-150 -bottom-1 -left-1" />
-              <span aria-hidden="true" className="pointer-events-none absolute w-1.5 h-1.5 bg-white border-[1.5px] border-[#36C5F0] opacity-0 group-hover:opacity-100 transition-opacity duration-150 -bottom-1 -right-1" />
             </Link>
           ))}
         </div>
