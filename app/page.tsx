@@ -420,7 +420,7 @@ export default function Home() {
         <ScrollSection id="contact" className="scroll-mt-28 max-w-6xl mx-auto py-24 md:py-32 relative">
           <div className="flex flex-col items-center justify-center mb-16">
             <h2 className={`${archivoBlack.className} text-black text-5xl md:text-[80px] uppercase leading-none text-center w-full`}>GET IN TOUCH</h2>
-            <h3 className="text-lg text-slate-600 text-center mt-2">Who am I?</h3>
+            <h3 className="text-lg text-slate-600 text-center mt-2">Always up for a good product challenge.</h3>
           </div>
           <div className="flex flex-col md:flex-row items-center gap-8 md:gap-16 mt-8">
             <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden bg-slate-200 flex items-center justify-center shrink-0 border-4 border-white drop-shadow-md">
@@ -435,7 +435,7 @@ export default function Home() {
             </div>
             <div className="w-full flex flex-col gap-6">
               <p className="text-slate-700 leading-relaxed">
-                When I am not designing, I am a husband and dad to three kids, usually spending my weekends outdoors at equestrian events across the UK. I am also an avid custom PC builder and VR gamer, and I recently registered my first drone to start flying.
+                After 15+ years in digital product design, I still genuinely love what I do. Working in an industry that moves this fast is exciting, demanding, and never boring, and that&apos;s exactly what keeps me sharp. If you&apos;re looking for someone who brings user-first thinking, attention to detail, and real commercial value to your team, I&apos;d love to talk.
               </p>
               <div className="flex flex-wrap gap-4 mt-2">
                 <a href="#" className="bg-[#0A66C2] text-white px-6 py-3 rounded-full font-medium flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
