@@ -78,8 +78,8 @@ const DESKTOP_DIAMONDS: Record<DiamondId, DiamondSpec> = {
     centerLogoAlt: "Miro",
     centerLogoWidth: 178,
     centerLogoHeight: 178,
-    centerLogoWidthClass: "w-[21%] h-auto",
-    centerLogoSizes: "(max-width: 767px) 52px, 108px",
+    centerLogoWidthClass: "w-[17.5%] h-auto",
+    centerLogoSizes: "(max-width: 767px) 44px, 90px",
   },
   purple: {
     id: "purple",
@@ -94,8 +94,8 @@ const DESKTOP_DIAMONDS: Record<DiamondId, DiamondSpec> = {
     centerLogoAlt: "Figma",
     centerLogoWidth: 100,
     centerLogoHeight: 150,
-    centerLogoWidthClass: "w-[13%] h-auto",
-    centerLogoSizes: "(max-width: 767px) 34px, 68px",
+    centerLogoWidthClass: "w-[11.5%] h-auto",
+    centerLogoSizes: "(max-width: 767px) 30px, 60px",
   },
 };
 
@@ -366,7 +366,7 @@ function DiamondCard({
             width={spec.centerLogoWidth}
             height={spec.centerLogoHeight}
             sizes={spec.centerLogoSizes}
-            className={`absolute ${spec.centerLogoWidthClass} object-contain select-none pointer-events-none`}
+            className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 block ${spec.centerLogoWidthClass} object-contain select-none pointer-events-none`}
           />
         </motion.div>
       </motion.div>
@@ -600,22 +600,37 @@ function MilestoneCircle({
 }
 
 export default function DoubleDiamondGraphic() {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const desktopStageRef = useRef<HTMLDivElement>(null);
+  const mobileStageRef = useRef<HTMLDivElement>(null);
   const shouldReduceMotion = useReducedMotion();
   const reducedMotion = Boolean(shouldReduceMotion);
-  const isInView = useInView(containerRef, { once: true, amount: 0.25 });
-  const isTriggered = reducedMotion || isInView;
+
+  const isDesktopInView = useInView(desktopStageRef, {
+    once: true,
+    amount: 0.65,
+    margin: "0px 0px -12% 0px",
+  });
+  const isMobileInView = useInView(mobileStageRef, {
+    once: true,
+    amount: 0.4,
+    margin: "0px 0px -22% 0px",
+  });
+
+  const isDesktopTriggered = reducedMotion || isDesktopInView;
+  const isMobileTriggered = reducedMotion || isMobileInView;
 
   return (
     <div
-      ref={containerRef}
       role="region"
       aria-label="Lean Product Process Double Diamond diagram from Problem through Hypothesis to Solution"
       className="w-full"
     >
       {/* Desktop Horizontal Double Diamond Stage (>= 768px) */}
       <div className="hidden md:block w-full">
-        <div className="@container relative w-full aspect-[1024/500] max-w-[min(1180px,calc(100vw-3rem))] mx-auto isolate">
+        <div
+          ref={desktopStageRef}
+          className="@container relative w-full aspect-[1024/500] max-w-[min(1180px,calc(100vw-3rem))] mx-auto isolate"
+        >
           {DESKTOP_LOGOS.map((logo) => (
             <FloatingToolLogo
               key={`desktop-${logo.id}`}
@@ -626,19 +641,19 @@ export default function DoubleDiamondGraphic() {
               }}
               logoWidthPct={8.4}
               stageAspect={DESKTOP_ASPECT}
-              isTriggered={isTriggered}
+              isTriggered={isDesktopTriggered}
               reducedMotion={reducedMotion}
             />
           ))}
 
           <DiamondCard
             spec={DESKTOP_DIAMONDS.yellow}
-            isTriggered={isTriggered}
+            isTriggered={isDesktopTriggered}
             reducedMotion={reducedMotion}
           />
           <DiamondCard
             spec={DESKTOP_DIAMONDS.purple}
-            isTriggered={isTriggered}
+            isTriggered={isDesktopTriggered}
             reducedMotion={reducedMotion}
           />
 
@@ -648,7 +663,7 @@ export default function DoubleDiamondGraphic() {
               milestone={milestone}
               widthPct={11.5}
               textClassName="text-[1.7cqi]"
-              isTriggered={isTriggered}
+              isTriggered={isDesktopTriggered}
               reducedMotion={reducedMotion}
             />
           ))}
@@ -657,7 +672,10 @@ export default function DoubleDiamondGraphic() {
 
       {/* Mobile Vertical Double Diamond Stage (< 768px) */}
       <div className="block md:hidden w-full overflow-x-clip px-3">
-        <div className="@container relative w-full max-w-[360px] mx-auto aspect-[360/680] isolate">
+        <div
+          ref={mobileStageRef}
+          className="@container relative w-full max-w-[360px] mx-auto aspect-[360/680] isolate"
+        >
           {MOBILE_LOGOS.map((logo) => (
             <FloatingToolLogo
               key={`mobile-${logo.id}`}
@@ -668,19 +686,19 @@ export default function DoubleDiamondGraphic() {
               }}
               logoWidthPct={17.5}
               stageAspect={MOBILE_ASPECT}
-              isTriggered={isTriggered}
+              isTriggered={isMobileTriggered}
               reducedMotion={reducedMotion}
             />
           ))}
 
           <DiamondCard
             spec={MOBILE_DIAMONDS.yellow}
-            isTriggered={isTriggered}
+            isTriggered={isMobileTriggered}
             reducedMotion={reducedMotion}
           />
           <DiamondCard
             spec={MOBILE_DIAMONDS.purple}
-            isTriggered={isTriggered}
+            isTriggered={isMobileTriggered}
             reducedMotion={reducedMotion}
           />
 
@@ -690,7 +708,7 @@ export default function DoubleDiamondGraphic() {
               milestone={milestone}
               widthPct={24.5}
               textClassName="text-[3.8cqi]"
-              isTriggered={isTriggered}
+              isTriggered={isMobileTriggered}
               reducedMotion={reducedMotion}
             />
           ))}
