@@ -12,6 +12,7 @@ import CaseStudyModal from "../components/CaseStudyModal";
 import ScrollSection from "../components/ScrollSection";
 import AboutMeSection from "../components/AboutMeSection";
 import HeroSection from "../components/HeroSection";
+import DoubleDiamondGraphic from "../components/DoubleDiamondGraphic";
 
 const archivoBlack = Archivo_Black({
   subsets: ["latin"],
@@ -39,13 +40,7 @@ export default function Home() {
             <h3 className="text-slate-600 text-center mt-2 text-xl font-medium">Using the Double Diamond as a foundation, I combine continuous testing, rapid iteration, and responsible AI workflows to de-risk business decisions fast, while keeping human-centred design firmly at the core.</h3>
           </div>
           <div className="-mx-6 md:-mx-16 lg:-mx-32 relative overflow-visible">
-            <Image
-              src="/images/lean_process_DD_v2.png"
-              alt="Lean Product Process Double Diamond"
-              width={1920}
-              height={1080}
-              className="w-full h-auto"
-            />
+            <DoubleDiamondGraphic />
             {/* Turtle Rocket Sticker */}
             <Image
               src="/images/turtlerocket.svg"
