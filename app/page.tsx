@@ -418,9 +418,8 @@ export default function Home() {
 
         {/* About Me Section */}
         <ScrollSection id="contact" className="scroll-mt-28 max-w-6xl mx-auto py-24 md:py-32 relative">
-          <div className="flex flex-col items-center justify-center mb-16">
+          <div className="flex flex-col items-center justify-center mb-12">
             <h2 className={`${archivoBlack.className} text-black text-5xl md:text-[80px] uppercase leading-none text-center w-full`}>GET IN TOUCH</h2>
-            <h3 className="text-lg text-slate-600 text-center mt-2">Always up for a good product challenge.</h3>
           </div>
           <div className="flex flex-col md:flex-row items-center gap-8 md:gap-16 mt-8">
             <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden bg-slate-200 flex items-center justify-center shrink-0 border-4 border-white drop-shadow-md">
