@@ -62,7 +62,7 @@ const KNOCK_TILT = 5;
 const KNOCK_SPRING = { stiffness: 120, damping: 15, mass: 0.9 };
 
 const DESKTOP_ASPECT = 1024 / 500;
-const MOBILE_ASPECT = 360 / 680;
+const MOBILE_ASPECT = 360 / 880;
 
 const DESKTOP_DIAMONDS: Record<DiamondId, DiamondSpec> = {
   yellow: {
@@ -103,16 +103,18 @@ const MOBILE_DIAMONDS: Record<DiamondId, DiamondSpec> = {
   yellow: {
     ...DESKTOP_DIAMONDS.yellow,
     xPct: 50,
-    yPct: 33,
-    widthPct: 68,
+    yPct: 30.68,
+    widthPct: 100,
     slideFromX: -28,
+    centerLogoSizes: "(max-width: 767px) 78px, 90px",
   },
   purple: {
     ...DESKTOP_DIAMONDS.purple,
     xPct: 50,
-    yPct: 67,
-    widthPct: 68,
+    yPct: 69.32,
+    widthPct: 100,
     slideFromX: 28,
+    centerLogoSizes: "(max-width: 767px) 52px, 60px",
   },
 };
 
@@ -264,14 +266,14 @@ const DESKTOP_LOGOS: LogoSpec[] = [
 ];
 
 const MOBILE_LOGO_COORDS: Record<string, { xPct: number; yPct: number }> = {
-  gemini: { xPct: 26, yPct: 24.5 },
-  contentsquare: { xPct: 74, yPct: 24.5 },
-  notion: { xPct: 26, yPct: 41.5 },
-  confluence: { xPct: 71, yPct: 41.0 },
-  claude: { xPct: 26, yPct: 58.5 },
-  optimizely: { xPct: 74, yPct: 58.5 },
-  maze: { xPct: 26, yPct: 75.5 },
-  "google-slides": { xPct: 71, yPct: 75.0 },
+  gemini: { xPct: 14.71, yPct: 21.02 },
+  contentsquare: { xPct: 85.29, yPct: 21.02 },
+  notion: { xPct: 14.71, yPct: 40.34 },
+  confluence: { xPct: 80.88, yPct: 39.77 },
+  claude: { xPct: 14.71, yPct: 59.66 },
+  optimizely: { xPct: 85.29, yPct: 59.66 },
+  maze: { xPct: 14.71, yPct: 78.98 },
+  "google-slides": { xPct: 80.88, yPct: 78.41 },
 };
 
 const MOBILE_LOGOS: LogoSpec[] = DESKTOP_LOGOS.map((logo) => ({
@@ -286,9 +288,9 @@ const DESKTOP_MILESTONES: MilestoneSpec[] = [
 ];
 
 const MOBILE_MILESTONES: MilestoneSpec[] = [
-  { id: "problem", label: "Problem", xPct: 50, yPct: 14.5, delay: 1.95 },
+  { id: "problem", label: "Problem", xPct: 50, yPct: 9.66, delay: 1.95 },
   { id: "hypothesis", label: "Hypothesis", xPct: 50, yPct: 50.0, delay: 2.11 },
-  { id: "solution", label: "Solution", xPct: 50, yPct: 85.5, delay: 2.27 },
+  { id: "solution", label: "Solution", xPct: 50, yPct: 90.34, delay: 2.27 },
 ];
 
 function DiamondCard({
@@ -537,7 +539,7 @@ function FloatingToolLogo({
               alt={logo.alt}
               width={logo.width}
               height={logo.height}
-              sizes="(max-width: 767px) 64px, 98px"
+              sizes="(max-width: 767px) 114px, 98px"
               className={imageClassName}
             />
           </motion.div>
@@ -674,7 +676,7 @@ export default function DoubleDiamondGraphic() {
       <div className="block md:hidden w-full overflow-x-clip px-3">
         <div
           ref={mobileStageRef}
-          className="@container relative w-full max-w-[360px] mx-auto aspect-[360/680] isolate"
+          className="@container relative w-full max-w-[440px] mx-auto aspect-[360/880] isolate"
         >
           {MOBILE_LOGOS.map((logo) => (
             <FloatingToolLogo
@@ -684,7 +686,7 @@ export default function DoubleDiamondGraphic() {
                 xPct: MOBILE_DIAMONDS[logo.diamond].xPct,
                 yPct: MOBILE_DIAMONDS[logo.diamond].yPct,
               }}
-              logoWidthPct={17.5}
+              logoWidthPct={25.74}
               stageAspect={MOBILE_ASPECT}
               isTriggered={isMobileTriggered}
               reducedMotion={reducedMotion}
@@ -706,8 +708,8 @@ export default function DoubleDiamondGraphic() {
             <MilestoneCircle
               key={`mobile-${milestone.id}`}
               milestone={milestone}
-              widthPct={24.5}
-              textClassName="text-[3.8cqi]"
+              widthPct={36.03}
+              textClassName="text-[5.6cqi]"
               isTriggered={isMobileTriggered}
               reducedMotion={reducedMotion}
             />
