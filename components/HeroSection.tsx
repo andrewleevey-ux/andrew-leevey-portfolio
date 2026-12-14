@@ -3,10 +3,7 @@
 import React, { useLayoutEffect, useRef } from "react";
 import Image from "next/image";
 import {
-  motion,
   useAnimate,
-  useScroll,
-  useTransform,
   type AnimationPlaybackControls,
 } from "framer-motion";
 import ScrollSection from "./ScrollSection";
@@ -74,9 +71,6 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
   const arrowHeadRef = useRef<SVGPathElement>(null);
 
   const hasPlayedRef = useRef(false);
-
-  const { scrollY } = useScroll();
-  const scrollCueOpacity = useTransform(scrollY, [0, 120, 320], [1, 1, 0]);
 
   const handleScrollToAbout = (e: React.MouseEvent<HTMLAnchorElement>) => {
     const target = document.getElementById("about");
@@ -1195,11 +1189,10 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
         </div>
 
         {/* Bottom-Pinned Scroll Cue */}
-        <motion.a
+        <a
           ref={scrollCueRef}
           href="#about"
           onClick={handleScrollToAbout}
-          style={{ opacity: scrollCueOpacity }}
           className="sticky bottom-5 md:bottom-7 z-20 mx-auto pb-2 flex flex-col items-center gap-1 text-[#6B7280] hover:text-[#374151] transition-colors group rounded-lg px-3 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#36C5F0]"
         >
           <span
@@ -1232,7 +1225,7 @@ export default function HeroSection({ hideCursor = false }: HeroSectionProps) {
               strokeLinejoin="round"
             />
           </svg>
-        </motion.a>
+        </a>
 
         {/* Choreographed -> Ambient Browsing Andrew (Lead) Collaborative Cursor (Desktop + Mobile) */}
         <div
